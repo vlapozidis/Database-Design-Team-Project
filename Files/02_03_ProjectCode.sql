@@ -1,5 +1,5 @@
 -- =====================================================================
--- Βάση δεδομένων νοσοκομείου: ΑΣΘΕΝΗΣ, ΚΛΙΝΙΚΗ, ΓΙΑΤΡΟΣ
+-- Βάση δεδομένων νοσοκομείου: ΑΣΘΕΝΗΣ, ΚΛΙΝΙΚΗ, ΓΙΑΤΡΟΣ v1 
 -- =====================================================================
 -- 1. Δημιουργία της βάσης
 -- Δημιουργεί τη βάση με κωδικοποίηση utf8mb4, ώστε να αποθηκεύονται
@@ -9,47 +9,34 @@ CREATE DATABASE nosokomeio CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 -- Επιλέγει τη βάση, ώστε οι επόμενες εντολές να τρέξουν μέσα σε αυτήν.
 USE nosokomeio;
 -- 2. Δημιουργία πινάκων
--- Πρώτα δημιουργείται η ΚΛΙΝΙΚΗ, γιατί οι άλλοι δύο πίνακες έχουν
--- ξένο κλειδί προς αυτήν.
+-- Πρώτα δημιουργείται η ΚΛΙΝΙΚΗ, γιατί οι άλλοι δύο πίνακες έχουν ξένο κλειδί προς αυτήν.
 CREATE TABLE KLINIKH (
-    Onoma                    VARCHAR(50) NOT NULL,   -- όνομα κλινικής (μοναδικό)
-    Embadon                  DOUBLE      NOT NULL,   -- εμβαδόν (πραγματικός αριθμός)
-    Thlefwno                 VARCHAR(10) NOT NULL,   -- τηλέφωνο επικοινωνίας (10 χαρακτήρες)
-    Arithmos_Klinwn          INT         NOT NULL,   -- αριθμός κλινών (νέο γνώρισμα)
-    Onomatepwnumo_Ypethunou  VARCHAR(50) NOT NULL,   -- ονοματεπώνυμο υπευθύνου
-    PRIMARY KEY (Onoma)                              -- πρωτεύον κλειδί: το όνομα
+    Onoma                    VARCHAR(50) NOT NULL,   
+    Embadon                  DOUBLE      NOT NULL,   
+    Thlefwno                 VARCHAR(10) NOT NULL,  
+    Arithmos_Klinwn          INT         NOT NULL,   
+    Onomatepwnumo_Ypethunou  VARCHAR(70) NOT NULL,   
+    PRIMARY KEY (Onoma)                              
 );
 CREATE TABLE AS8ENHS (
-    Id              CHAR(7)      NOT NULL,           -- κωδικός ασθενή (7 χαρακτήρες)
-    Epitheto        VARCHAR(30)  NOT NULL,           -- επίθετο (έως 30)
-    Onoma           VARCHAR(20)  NOT NULL,           -- όνομα (έως 20)
-    Hm_Gennhshs     DATE         NOT NULL,           -- ημερομηνία γέννησης
-    -- φύλο (νέο γνώρισμα): Α = Άντρας, G = Γυναίκα
-    Fulo            CHAR(1)      NOT NULL CHECK (Fulo IN ('A', 'G')),
-    Onoma_Klinikis  VARCHAR(50)  NOT NULL,           -- ξένο κλειδί: κλινική νοσηλείας
+    Id              CHAR(7)      NOT NULL,           
+    Epitheto        VARCHAR(30)  NOT NULL,           
+    Onoma           VARCHAR(20)  NOT NULL,           
+    Hm_Gennhshs     DATE         NOT NULL,           
+    Fulo            CHAR(1)      ENUM('M', 'F'),
+    Onoma_Klinikis  VARCHAR(50)  NOT NULL,  
     PRIMARY KEY (Id),
-    -- Συσχέτιση «νοσηλεύεται» (Ν:1). Το NOT NULL παραπάνω σημαίνει
-    -- ολική συμμετοχή: κάθε ασθενής νοσηλεύεται υποχρεωτικά σε κλινική.
     FOREIGN KEY (Onoma_Klinikis) REFERENCES KLINIKH (Onoma)
-        ON UPDATE CASCADE      -- αν αλλάξει το όνομα κλινικής, ενημερώνεται και εδώ
-        ON DELETE RESTRICT     -- δεν διαγράφεται κλινική που έχει ασθενείς
 );
 CREATE TABLE IATROS (
-    -- αριθμός μητρώου: πενταψήφιος ακέραιος (10000 έως 99999)
     AM              INT          NOT NULL CHECK (AM BETWEEN 10000 AND 99999),
-    Onoma           VARCHAR(20)  NOT NULL,           -- όνομα (έως 20)
-    Epitheto        VARCHAR(30)  NOT NULL,           -- επίθετο (έως 30)
-    -- έτη υπηρεσίας: διψήφιος ακέραιος.
-    -- Προσοχή: η εκφώνηση λέει διψήφιο (10 έως 99). Εδώ το όριο είναι 50.
-    Eth_Yphresias   INT          NOT NULL CHECK (Eth_Yphresias BETWEEN 10 AND 50),
-    Misthos         DECIMAL(8,2) NOT NULL,           -- μισθός (νέο γνώρισμα, ακριβής τύπος)
-    Onoma_Klinikis  VARCHAR(50)  NOT NULL,           -- ξένο κλειδί: κλινική εργασίας
+    Onoma           VARCHAR(20)  NOT NULL,  
+    Epitheto        VARCHAR(30)  NOT NULL,           
+    Eth_Yphresias   INT          NOT NULL CHECK (Eth_Yphresias BETWEEN 0 AND 50),
+    Misthos         DECIMAL(8,2) NOT NULL,           
+    Onoma_Klinikis  VARCHAR(50)  NOT NULL,           
     PRIMARY KEY (AM),
-    -- Συσχέτιση «εργάζεται» (Ν:1). Ολική συμμετοχή λόγω του NOT NULL:
-    -- κάθε γιατρός εργάζεται υποχρεωτικά σε μία κλινική.
     FOREIGN KEY (Onoma_Klinikis) REFERENCES KLINIKH (Onoma)
-        ON UPDATE CASCADE
-        ON DELETE RESTRICT     -- δεν διαγράφεται κλινική που έχει γιατρούς
 );
 -- 3. Εισαγωγή δεδομένων
 -- Πρώτα οι κλινικές, γιατί οι ασθενείς και οι γιατροί αναφέρονται σε αυτές.
