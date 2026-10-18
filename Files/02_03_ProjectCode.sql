@@ -16,7 +16,7 @@ CREATE TABLE KLINIKH (
     Embadon                  DOUBLE      NOT NULL,   
     Thlefwno                 VARCHAR(10) NOT NULL,  
     Arithmos_Klinwn          INT         NOT NULL,   
-    Onomatepwnumo_Ypethunou  VARCHAR(70) NOT NULL,   
+    Onomatepwnumo_Ypethunou  VARCHAR(50) NOT NULL,   
     PRIMARY KEY (Onoma)                              
 );
 CREATE TABLE AS8ENHS (
