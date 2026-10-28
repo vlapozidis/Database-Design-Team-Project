@@ -101,7 +101,6 @@ CREATE TABLE Room (
     Floor            INT NOT NULL,
     PRIMARY KEY (ClinicName, RoomNumber),        -- same room number may exist in another clinic
     FOREIGN KEY (ClinicName) REFERENCES Clinic(Name)
-        ON DELETE CASCADE
 );
 -- APPOINTMENT
 -- The clinic is NOT stored here: it is found through the doctor
