@@ -99,6 +99,7 @@ CREATE TABLE Room (
     ClinicName       VARCHAR(50) NOT NULL,
     RoomNumber       INT NOT NULL,
     Floor            INT NOT NULL,
+    Number_of_beds	 INT NOT NULL, 
     PRIMARY KEY (ClinicName, RoomNumber),        -- same room number may exist in another clinic
     FOREIGN KEY (ClinicName) REFERENCES Clinic(Name)
 );
