@@ -109,6 +109,7 @@ CREATE TABLE Room (
 CREATE TABLE Appointment (
     AppointmentId    INT NOT NULL AUTO_INCREMENT,
     AppointmentDate  DATETIME NOT NULL,
+    Reason           VARCHAR(100),               -- optional: why the patient booked
     PatientId        CHAR(7) NOT NULL,           -- "books" (1:N, total participation)
     DoctorAM         INT NOT NULL,               -- "performs" (1:N, total participation)
     PRIMARY KEY (AppointmentId),
@@ -129,13 +130,3 @@ SELECT * FROM MedicationSupplier;
 SELECT * FROM ClinicMedication;
 SELECT * FROM Room;
 SELECT * FROM Appointment;
-
--- Appointments with patient, doctor and clinic (the clinic comes from the doctor)
-SELECT a.AppointmentDate,
-       p.LastName AS Patient,
-       d.LastName AS Doctor,
-       d.ClinicName
-FROM Appointment a
-JOIN Patient p ON p.Id = a.PatientId
-JOIN Doctor  d ON d.AM = a.DoctorAM
-ORDER BY a.AppointmentDate;

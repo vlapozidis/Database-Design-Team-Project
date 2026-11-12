@@ -7,7 +7,7 @@ USE nosokomeio;
 CREATE TABLE Clinic (
     Name             VARCHAR(50) NOT NULL,
     Area             DOUBLE NOT NULL,
-    Phone            VARCHAR(10) NOT NULL,
+    Phone            CHAR(10) NOT NULL,
     Email            VARCHAR(100) NOT NULL,
     YearBuilt        YEAR NOT NULL,
     SupervisorName   VARCHAR(50) NOT NULL,
@@ -37,11 +37,11 @@ CREATE TABLE Doctor (
 );
 -- 3. Insert Data
 -- Clinics
-INSERT INTO Clinic (Name, Area, Phone, NumberOfBeds, SupervisorName)
+INSERT INTO Clinic (Name, Area, Phone, Email, YearBuilt, SupervisorName)
 VALUES
-('Kardiologiki', 120.50, '2310123456', 30, 'Nikolaos Papadopoulos'),
-('Pathologiki', 200.00, '2310234567', 45, 'Maria Georgiou'),
-('Orthopediki', 95.75, '2310345678', 25, 'Ioannis Dimitriou');
+('Kardiologiki', 120.50, '2310123456', 'kardiologiki@hospital.gr', 1998, 'Nikolaos Papadopoulos'),
+('Pathologiki', 200.00, '2310234567', 'pathologiki@hospital.gr', 2005, 'Maria Georgiou'),
+('Orthopediki', 95.75, '2310345678', 'orthopediki@hospital.gr', 2012, 'Ioannis Dimitriou');
 -- Patients
 INSERT INTO Patient (Id, LastName, FirstName, DateOfBirth, Gender, ClinicName)
 VALUES
