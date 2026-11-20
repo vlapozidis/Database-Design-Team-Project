@@ -144,7 +144,9 @@ VALUES
 ('Pathologiki', 200.00, '2310234567', 'pathologiki@hospital.gr', 2005, 'Maria Georgiou'),
 ('Orthopediki', 95.75, '2310345678', 'orthopediki@hospital.gr', 2012, 'Ioannis Dimitriou'),
 ('Paidiatriki', 150.00, '2310456789', 'paidiatriki@hospital.gr', 2015, 'Eleni Konstantinou'),
-('Neurologiki', 110.25, '2310567890', 'neurologiki@hospital.gr', 2020, 'Georgios Athanasiou');
+('Neurologiki', 110.25, '2310567890', 'neurologiki@hospital.gr', 2020, 'Georgios Athanasiou'),
+('Xeirourgiki', 180.00, '2310678901', 'xeirourgiki@hospital.gr', 2001, 'Konstantinos Alexiou'),
+('Oftalmologiki', 85.50, '2310789012', 'oftalmologiki@hospital.gr', 2018, 'Despoina Markou');
 -- SPECIALTY
 -- "Paidiatriki" has no doctor yet (partial participation of Specialty).
 INSERT INTO Specialty (SpecialtyName, Category, Description)
@@ -153,9 +155,12 @@ VALUES
 ('Genikh Iatrikh', 'Pathologikh', 'Genikh diagnosi kai parakolouthisi asthenon'),
 ('Orthopediki', 'Xeirourgikh', 'Therapeia pathiseon ton oston kai ton arthroseon'),
 ('Neurologia', 'Pathologikh', 'Pathiseis tou neurikou systimatos'),
-('Paidiatriki', 'Pathologikh', NULL);
+('Paidiatriki', 'Pathologikh', NULL),
+('Xeirourgiki', 'Xeirourgikh', 'Genikes xeirourgikes epemvaseis'),
+('Oftalmologia', 'Xeirourgikh', 'Pathiseis ton mation'),
+('Gastrenterologia', 'Pathologikh', 'Pathiseis tou pepetikou systimatos');
 -- PATIENT
--- NOSHLEYETAI (N:1): Kardiologiki and Pathologiki have 2 patients each.
+-- NOSHLEYETAI (N:1): Kardiologiki has 3 patients and Pathologiki has 4.
 INSERT INTO Patient (Id, LastName, FirstName, DateOfBirth, Gender, ClinicName)
 VALUES
 ('AS00001', 'Antoniou', 'Georgios', '1975-03-12', 'M', 'Kardiologiki'),
@@ -163,10 +168,18 @@ VALUES
 ('AS00003', 'Ioannou', 'Dimitrios', '1960-11-02', 'M', 'Pathologiki'),
 ('AS00004', 'Pappa', 'Sofia', '1992-01-18', 'F', 'Pathologiki'),
 ('AS00005', 'Karagiannis', 'Kostas', '1983-09-30', 'M', 'Orthopediki'),
-('AS00006', 'Vasileiou', 'Anna', '2015-05-08', 'F', 'Paidiatriki');
+('AS00006', 'Vasileiou', 'Anna', '2015-05-08', 'F', 'Paidiatriki'),
+('AS00007', 'Georgiadou', 'Maria', '1958-12-04', 'F', 'Kardiologiki'),
+('AS00008', 'Papadimitriou', 'Nikos', '1970-06-21', 'M', 'Pathologiki'),
+('AS00009', 'Konstantinidis', 'Alexandros', '1995-02-14', 'M', 'Orthopediki'),
+('AS00010', 'Theodorou', 'Christina', '1980-10-09', 'F', 'Xeirourgiki'),
+('AS00011', 'Michailidis', 'Panagiotis', '1967-04-27', 'M', 'Xeirourgiki'),
+('AS00012', 'Stavrou', 'Ioanna', '2001-08-16', 'F', 'Oftalmologiki'),
+('AS00013', 'Lazaridis', 'Christos', '2018-11-30', 'M', 'Paidiatriki'),
+('AS00014', 'Alexiou', 'Evangelia', '1949-01-05', 'F', 'Pathologiki');
 -- DOCTOR
--- ERGAZETAI (N:1): Kardiologiki and Pathologiki have 2 doctors each.
--- EIDIKEYETAI (N:1): Kardiologia and Genikh Iatrikh have 2 doctors each.
+-- ERGAZETAI (N:1): Kardiologiki and Pathologiki have 3 doctors each, Xeirourgiki has 2.
+-- EIDIKEYETAI (N:1): Kardiologia has 3 doctors, Genikh Iatrikh and Xeirourgiki have 2 each.
 INSERT INTO Doctor (AM, FirstName, LastName, YearsOfService, Salary, ClinicName, SpecialtyName)
 VALUES
 (10001, 'Vladimiros', 'Pozidis', 15, 3200.00, 'Kardiologiki', 'Kardiologia'),
@@ -174,7 +187,13 @@ VALUES
 (10003, 'Vasileios', 'Pasxalidis', 22, 3800.00, 'Pathologiki', 'Genikh Iatrikh'),
 (10004, 'Petros', 'Petridis', 18, 3500.00, 'Pathologiki', 'Genikh Iatrikh'),
 (10005, 'Mixalis', 'Xristodoulou', 30, 4200.00, 'Orthopediki', 'Orthopediki'),
-(10006, 'Katerina', 'Papadaki', 8, 2600.00, 'Neurologiki', 'Neurologia');
+(10006, 'Katerina', 'Papadaki', 8, 2600.00, 'Neurologiki', 'Neurologia'),
+(10007, 'Georgios', 'Makris', 25, 4000.00, 'Xeirourgiki', 'Xeirourgiki'),
+(10008, 'Eleni', 'Tsiouri', 10, 2800.00, 'Xeirourgiki', 'Xeirourgiki'),
+(10009, 'Andreas', 'Karras', 5, 2400.00, 'Oftalmologiki', 'Oftalmologia'),
+(10010, 'Sofia', 'Lamprou', 14, 3100.00, 'Pathologiki', 'Gastrenterologia'),
+(10011, 'Nikolaos', 'Zervas', 20, 3700.00, 'Kardiologiki', 'Kardiologia'),
+(10012, 'Ioanna', 'Rapti', 9, 2650.00, 'Orthopediki', 'Orthopediki');
 -- MEDICAL RECORD
 -- EXEI (1:1): exactly one record for every patient (total participation on both sides).
 -- AMKA starts with the patient's date of birth (DDMMYY).
@@ -185,7 +204,15 @@ VALUES
 ('02116003456', '2008-01-20', 'B-', 'AS00003'),
 ('18019204567', '2015-06-11', 'AB+', 'AS00004'),
 ('30098305678', '2018-02-27', 'O-', 'AS00005'),
-('08051506789', '2015-05-10', 'A-', 'AS00006');
+('08051506789', '2015-05-10', 'A-', 'AS00006'),
+('04125807891', '2005-03-18', 'B+', 'AS00007'),
+('21067008912', '2009-07-02', 'A+', 'AS00008'),
+('14029509123', '2016-10-25', 'O+', 'AS00009'),
+('09108010234', '2011-01-13', 'A-', 'AS00010'),
+('27046711345', '2007-05-30', 'AB-', 'AS00011'),
+('16080112456', '2019-09-09', 'O+', 'AS00012'),
+('30111813567', '2018-12-02', 'B+', 'AS00013'),
+('05014914678', '2004-02-17', 'A+', 'AS00014');
 -- MEDICATION
 -- Ids are given explicitly so the relationship tables below are easy to read.
 INSERT INTO Medication (MedicationId, Name, Price, Description)
@@ -195,7 +222,11 @@ VALUES
 (3, 'Amoxicillin', 6.80, 'Antibiotiko'),
 (4, 'Furosemide', 4.10, 'Diouritiko'),
 (5, 'Diclofenac', 5.60, 'Antiflegmonodes gia ponous ton arthroseon'),
-(6, 'Insulin', 18.90, NULL);
+(6, 'Insulin', 18.90, NULL),
+(7, 'Omeprazole', 4.90, 'Prostasia tou stomachou'),
+(8, 'Atorvastatin', 7.30, 'Meiosi tis xolisterolis'),
+(9, 'Metformin', 3.60, 'Antidiabitiko'),
+(10, 'Latanoprost', 12.40, 'Ofthalmikes stagones gia glaukoma');
 -- SUPPLIER
 -- Supplier 5 supplies no medication yet (partial participation of Supplier).
 INSERT INTO Supplier (SupplierId, CompanyName, CompanyType, Phone, Email)
@@ -204,7 +235,9 @@ VALUES
 (2, 'MedSupply Hellas', 'EPE', '2104567890', 'sales@medsupply.gr'),
 (3, 'Pharma Nord', 'IKE', '2310987654', 'orders@pharmanord.gr'),
 (4, 'BioFarm Kavalas', 'OE', '2510223344', 'contact@biofarm.gr'),
-(5, 'Iatrika Proionta Xanthis', 'AE', '2541055667', 'info@iatrikaxanthis.gr');
+(5, 'Iatrika Proionta Xanthis', 'AE', '2541055667', 'info@iatrikaxanthis.gr'),
+(6, 'Hellenic Pharma Logistics', 'AE', '2109876543', 'orders@hpl.gr'),
+(7, 'Ygeia Distribution', 'EPE', '2310112233', 'info@ygeiadist.gr');
 -- MEDICATION SUPPLIER
 -- PROMHTHEYEI (N:M): supplier 1 supplies medications 1, 2 and 3,
 -- and medication 1 comes from suppliers 1 and 2.
@@ -217,7 +250,14 @@ VALUES
 (1, 2),
 (4, 3),
 (5, 4),
-(6, 4);
+(6, 4),
+(7, 2),
+(8, 2),
+(8, 6),
+(9, 6),
+(9, 4),
+(2, 6),
+(10, 7);
 -- CLINIC MEDICATION
 -- DIATHETEI (N:M): Kardiologiki has medications 1 and 4,
 -- and medication 1 is in Kardiologiki, Pathologiki and Orthopediki.
@@ -229,9 +269,18 @@ VALUES
 ('Pathologiki', 1, 80),
 ('Pathologiki', 3, 40),
 ('Orthopediki', 1, 20),
-('Orthopediki', 5, 35);
+('Orthopediki', 5, 35),
+('Kardiologiki', 8, 25),
+('Pathologiki', 7, 60),
+('Pathologiki', 9, 45),
+('Xeirourgiki', 1, 70),
+('Xeirourgiki', 2, 40),
+('Xeirourgiki', 3, 30),
+('Oftalmologiki', 10, 15),
+('Paidiatriki', 1, 25),
+('Paidiatriki', 2, 20);
 -- ROOM
--- PERIEXEI (1:N): Kardiologiki and Pathologiki have 2 rooms each.
+-- PERIEXEI (1:N): Pathologiki has 3 rooms, Kardiologiki, Xeirourgiki and Paidiatriki have 2 each.
 -- Room 101 exists in two clinics, which the composite key allows.
 INSERT INTO Room (ClinicName, RoomNumber, Floor, Number_of_beds)
 VALUES
@@ -240,10 +289,16 @@ VALUES
 ('Pathologiki', 201, 2, 4),
 ('Pathologiki', 202, 2, 2),
 ('Orthopediki', 101, 1, 3),
-('Paidiatriki', 301, 3, 4);
+('Paidiatriki', 301, 3, 4),
+('Pathologiki', 203, 2, 3),
+('Xeirourgiki', 401, 4, 2),
+('Xeirourgiki', 402, 4, 2),
+('Oftalmologiki', 501, 5, 1),
+('Neurologiki', 601, 6, 2),
+('Paidiatriki', 302, 3, 3);
 -- APPOINTMENT
--- KLEINEI (1:N): patient AS00001 has 2 appointments.
--- DIENERGEI (1:N): doctor 10001 has 2 appointments.
+-- KLEINEI (1:N): patient AS00001 has 3 appointments.
+-- DIENERGEI (1:N): doctors 10001, 10007 and 10010 have 2 appointments each.
 INSERT INTO Appointment (AppointmentDate, Reason, PatientId, DoctorAM)
 VALUES
 ('2026-11-20 09:00:00', 'Elegxos piesis', 'AS00001', 10001),
@@ -251,7 +306,15 @@ VALUES
 ('2026-11-27 10:00:00', 'Epanelegxos', 'AS00001', 10002),
 ('2026-11-21 11:00:00', NULL, 'AS00003', 10003),
 ('2026-11-22 12:00:00', 'Ponos sto gonato', 'AS00005', 10005),
-('2026-11-23 13:00:00', 'Ponokefalos', 'AS00006', 10006);
+('2026-11-23 13:00:00', 'Ponokefalos', 'AS00006', 10006),
+('2026-11-24 09:00:00', 'Prin tin epemvasi', 'AS00010', 10007),
+('2026-11-24 10:00:00', 'Metegxeiritikos elegxos', 'AS00011', 10007),
+('2026-11-25 11:30:00', 'Tholi orasi', 'AS00012', 10009),
+('2026-11-26 08:30:00', 'Ponos stin koilia', 'AS00008', 10010),
+('2026-11-26 09:00:00', NULL, 'AS00014', 10010),
+('2026-11-28 12:00:00', 'Arrythmia', 'AS00007', 10011),
+('2026-11-30 10:30:00', 'Fysikotherapeia', 'AS00009', 10012),
+('2026-12-01 09:00:00', 'Elegxos piesis', 'AS00001', 10011);
 
 -- VERIFY TABLES
 SELECT * FROM Clinic;

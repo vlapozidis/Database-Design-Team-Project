@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nosokomeio Table Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+<style>
+/* Layout: one pannable/zoomable canvas of table cards on a dot grid, FK→PK arrows drawn over it, JOIN cheat sheet below. */
+:root {
+  --bg: #eef3f4;
+  --surface: #ffffff;
+  --head: #f5f9fa;
+  --ink: #13232a;
+  --muted: #587079;
+  --line: #cfdbdf;
+  --line-soft: #e6eef0;
+  --dot: #c6d4d8;
+  --accent: #0d7686;
+  --accent-soft: #d8eef1;
+  --fk: #b0581b;
+  --fk-soft: #f7e7da;
+  --edge: #8aa1a9;
+  --row-hover: #f1f7f8;
+  --sel: #bfe6ec;
+  --hl: #fff0b3;
+  --font-ui: "Commissioner", "Segoe UI", system-ui, sans-serif;
+  --font-data: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1518; --surface: #142126; --head: #182930; --ink: #e1ebee; --muted: #8ea4ac;
+    --line: #2b3d44; --line-soft: #1f3036; --dot: #22343a; --accent: #52c3d2; --accent-soft: #123b42;
+    --fk: #e69b5c; --fk-soft: #3b2819; --edge: #4f666e; --row-hover: #1a2c32; --sel: #145059; --hl: #4a3f12;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1518; --surface: #142126; --head: #182930; --ink: #e1ebee; --muted: #8ea4ac;
+  --line: #2b3d44; --line-soft: #1f3036; --dot: #22343a; --accent: #52c3d2; --accent-soft: #123b42;
+  --fk: #e69b5c; --fk-soft: #3b2819; --edge: #4f666e; --row-hover: #1a2c32; --sel: #145059; --hl: #4a3f12;
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 14px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+.top { display: grid; gap: 4px; max-width: 900px; }
+.top h1 { margin: 0; font-size: 1.55rem; font-weight: 700; text-wrap: balance; }
+.top h1 code { font-family: var(--font-data); color: var(--accent); font-size: .95em; }
+.top p { margin: 0; color: var(--muted); max-width: 68ch; line-height: 1.5; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 10px; }
+.zoom { display: flex; gap: 4px; }
+button {
+  font: inherit; font-size: 13px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button:focus-visible, .join:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.status {
+  flex: 1 1 260px; min-width: 0; font-size: 13px; color: var(--muted);
+  padding: 6px 10px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line);
+}
+.status b { color: var(--ink); font-family: var(--font-data); font-weight: 600; }
+.status .hit { color: var(--accent); font-family: var(--font-data); font-weight: 600; }
+
+.viewport {
+  overflow: auto; max-height: 78vh; border: 1px solid var(--line); border-radius: 10px;
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.stage { position: relative; }
+.canvas {
+  position: absolute; top: 0; left: 0; transform-origin: 0 0;
+  display: grid; grid-template-columns: repeat(4, max-content);
+  gap: 84px 130px; padding: 40px; align-items: start;
+}
+svg.edges { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 0; overflow: visible; }
+path.e { fill: none; stroke: var(--edge); stroke-width: 1.6; transition: opacity .15s; }
+path.e.on { stroke: var(--accent); stroke-width: 2.6; }
+.ah { fill: var(--edge); }
+.ah-on { fill: var(--accent); }
+.dim path.e:not(.on) { opacity: .22; }
+.labels { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.lbl {
+  position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
+  font-size: 10.5px; font-weight: 600; letter-spacing: .03em;
+  padding: 2px 8px; border-radius: 999px; background: var(--surface);
+  border: 1px solid var(--line); color: var(--muted); transition: opacity .15s;
+}
+.lbl.on { color: var(--accent); border-color: var(--accent); }
+.labels.dim .lbl:not(.on) { opacity: .3; }
+
+.card {
+  position: relative; z-index: 1; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgb(0 0 0 / .06);
+}
+.card.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.card-h {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+  background: var(--head); border-bottom: 1px solid var(--line);
+}
+.card-h .name { font-family: var(--font-data); font-weight: 700; font-size: 14px; }
+.card-h .count { margin-left: auto; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.badge {
+  font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--accent); background: var(--accent-soft); padding: 2px 6px; border-radius: 4px; white-space: nowrap;
+}
+table { border-collapse: collapse; font-family: var(--font-data); font-size: 12px; font-variant-numeric: tabular-nums; }
+th {
+  text-align: left; padding: 6px 10px; font-size: 11.5px; font-weight: 600; color: var(--muted);
+  border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+th.pk { color: var(--accent); }
+th.fk { color: var(--fk); }
+th.hit { background: var(--hl); color: var(--ink); }
+.k { font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 3px; margin-left: 4px; vertical-align: 1px; }
+.k.pk { background: var(--accent-soft); color: var(--accent); }
+.k.fk { background: var(--fk-soft); color: var(--fk); }
+td { padding: 5px 10px; white-space: nowrap; border-bottom: 1px solid var(--line-soft); }
+tbody tr:last-child td { border-bottom: 0; }
+td.long { max-width: 210px; overflow: hidden; text-overflow: ellipsis; }
+td.null { color: var(--muted); font-style: italic; }
+tbody tr { cursor: pointer; }
+tbody tr:hover td { background: var(--row-hover); }
+tbody tr.rel td { background: var(--hl); }
+tbody tr.sel td { background: var(--sel); }
+td.key { font-weight: 700; }
+
+.legend {
+  position: relative; z-index: 1; display: grid; gap: 10px; max-width: 320px;
+  padding: 14px 16px; font-size: 12.5px; line-height: 1.45;
+  background: var(--surface); border: 1px dashed var(--line); border-radius: 8px;
+}
+.legend h2 { margin: 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.legend p { margin: 0; }
+.legend svg { vertical-align: middle; }
+
+.joins { margin-top: 28px; display: grid; gap: 12px; }
+.joins h2 { margin: 0; font-size: 1.1rem; }
+.joins > p { margin: 0; color: var(--muted); max-width: 68ch; line-height: 1.5; }
+.join-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 10px; }
+.join {
+  display: grid; gap: 6px; min-width: 0; padding: 10px 12px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+}
+.join:hover, .join.on { border-color: var(--accent); }
+.join-top { display: flex; align-items: center; gap: 8px; }
+.join-top .rel { font-weight: 700; font-size: 12.5px; letter-spacing: .03em; }
+.join-top .card-tag { font-size: 11px; color: var(--muted); }
+.join-top button { margin-left: auto; padding: 2px 8px; font-size: 12px; }
+.join pre {
+  margin: 0; font-family: var(--font-data); font-size: 12px; line-height: 1.5;
+  white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink);
+}
+.join pre .kw { color: var(--accent); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>Πίνακες της βάσης <code>nosokomeio</code></h1>
+  <p>Όλοι οι πίνακες με τις εγγραφές του Ζητούμενου 3. Κάθε βέλος ξεκινάει από ένα ξένο κλειδί (FK) και δείχνει το πρωτεύον κλειδί (PK) του πίνακα που αναφέρεται. Πάτα μια γραμμή για να δεις με ποιες εγγραφές συνδέεται.</p>
+</header>
+
+<div class="toolbar">
+  <div class="zoom" role="group" aria-label="Ζουμ">
+    <button type="button" id="zoomOut" aria-label="Σμίκρυνση">−</button>
+    <button type="button" id="zoomFit">Προσαρμογή</button>
+    <button type="button" id="zoom100">100%</button>
+    <button type="button" id="zoomIn" aria-label="Μεγέθυνση">+</button>
+  </div>
+  <div class="status" id="status" aria-live="polite"></div>
+</div>
+
+<div class="viewport" id="viewport">
+  <div class="stage" id="stage">
+    <div class="canvas" id="canvas">
+      <svg class="edges" id="edges" aria-hidden="true">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="ahOn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-on" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+      </svg>
+      <div class="labels" id="labels"></div>
+      <aside class="legend" style="grid-column:1;grid-row:3">
+        <h2>Υπόμνημα</h2>
+        <p><span class="k pk">PK</span> πρωτεύον κλειδί &nbsp; <span class="k fk">FK</span> ξένο κλειδί</p>
+        <p><svg width="54" height="12"><line x1="2" y1="6" x2="44" y2="6" stroke="var(--edge)" stroke-width="1.6"/><path class="ah" d="M42,1.5 L51,6 L42,10.5 z"/></svg> από το FK προς το PK που αναφέρεται. Η ετικέτα δείχνει τη συσχέτιση του ER και την πληθικότητα (N:1 = πολλές γραμμές εδώ, μία εκεί).</p>
+        <p><span class="badge">N:M</span> πίνακας σύνδεσης: ενώνει δύο πίνακες, άρα στο SELECT χρειάζεσαι δύο JOIN.</p>
+        <p>Κίτρινο = εγγραφές που συνδέονται με τη γραμμή που διάλεξες.</p>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<section class="joins">
+  <h2>Συνθήκες JOIN</h2>
+  <p>Μία κάρτα για κάθε βέλος. Πάτα την κάρτα για να φωτιστεί το βέλος, ή «Αντιγραφή» για να πάρεις το κομμάτι SQL.</p>
+  <div class="join-list" id="joinList"></div>
+</section>
+
+<script>
+const TABLES = {
+  MedicalRecord: { c: 1, r: 1, pk: ['RecordId'],
+    cols: ['RecordId', 'AMKA', 'CreationDate', 'BloodType', 'PatientId'],
+    rows: [
+      [1, '12037501234', '2010-04-15', 'A+', 'AS00001'],
+      [2, '25078802345', '2012-09-03', 'O+', 'AS00002'],
+      [3, '02116003456', '2008-01-20', 'B-', 'AS00003'],
+      [4, '18019204567', '2015-06-11', 'AB+', 'AS00004'],
+      [5, '30098305678', '2018-02-27', 'O-', 'AS00005'],
+      [6, '08051506789', '2015-05-10', 'A-', 'AS00006'],
+      [7, '04125807891', '2005-03-18', 'B+', 'AS00007'],
+      [8, '21067008912', '2009-07-02', 'A+', 'AS00008'],
+      [9, '14029509123', '2016-10-25', 'O+', 'AS00009'],
+      [10, '09108010234', '2011-01-13', 'A-', 'AS00010'],
+      [11, '27046711345', '2007-05-30', 'AB-', 'AS00011'],
+      [12, '16080112456', '2019-09-09', 'O+', 'AS00012'],
+      [13, '30111813567', '2018-12-02', 'B+', 'AS00013'],
+      [14, '05014914678', '2004-02-17', 'A+', 'AS00014'] ] },
+  Patient: { c: 2, r: 1, pk: ['Id'],
+    cols: ['Id', 'LastName', 'FirstName', 'DateOfBirth', 'Gender', 'ClinicName'],
+    rows: [
+      ['AS00001', 'Antoniou', 'Georgios', '1975-03-12', 'M', 'Kardiologiki'],
+      ['AS00002', 'Nikolaou', 'Eleni', '1988-07-25', 'F', 'Kardiologiki'],
+      ['AS00003', 'Ioannou', 'Dimitrios', '1960-11-02', 'M', 'Pathologiki'],
+      ['AS00004', 'Pappa', 'Sofia', '1992-01-18', 'F', 'Pathologiki'],
+      ['AS00005', 'Karagiannis', 'Kostas', '1983-09-30', 'M', 'Orthopediki'],
+      ['AS00006', 'Vasileiou', 'Anna', '2015-05-08', 'F', 'Paidiatriki'],
+      ['AS00007', 'Georgiadou', 'Maria', '1958-12-04', 'F', 'Kardiologiki'],
+      ['AS00008', 'Papadimitriou', 'Nikos', '1970-06-21', 'M', 'Pathologiki'],
+      ['AS00009', 'Konstantinidis', 'Alexandros', '1995-02-14', 'M', 'Orthopediki'],
+      ['AS00010', 'Theodorou', 'Christina', '1980-10-09', 'F', 'Xeirourgiki'],
+      ['AS00011', 'Michailidis', 'Panagiotis', '1967-04-27', 'M', 'Xeirourgiki'],
+      ['AS00012', 'Stavrou', 'Ioanna', '2001-08-16', 'F', 'Oftalmologiki'],
+      ['AS00013', 'Lazaridis', 'Christos', '2018-11-30', 'M', 'Paidiatriki'],
+      ['AS00014', 'Alexiou', 'Evangelia', '1949-01-05', 'F', 'Pathologiki'] ] },
+  Clinic: { c: 3, r: 1, pk: ['Name'],
+    cols: ['Name', 'Area', 'Phone', 'Email', 'YearBuilt', 'SupervisorName'],
+    rows: [
+      ['Kardiologiki', 120.5, '2310123456', 'kardiologiki@hospital.gr', 1998, 'Nikolaos Papadopoulos'],
+      ['Pathologiki', 200, '2310234567', 'pathologiki@hospital.gr', 2005, 'Maria Georgiou'],
+      ['Orthopediki', 95.75, '2310345678', 'orthopediki@hospital.gr', 2012, 'Ioannis Dimitriou'],
+      ['Paidiatriki', 150, '2310456789', 'paidiatriki@hospital.gr', 2015, 'Eleni Konstantinou'],
+      ['Neurologiki', 110.25, '2310567890', 'neurologiki@hospital.gr', 2020, 'Georgios Athanasiou'],
+      ['Xeirourgiki', 180, '2310678901', 'xeirourgiki@hospital.gr', 2001, 'Konstantinos Alexiou'],
+      ['Oftalmologiki', 85.5, '2310789012', 'oftalmologiki@hospital.gr', 2018, 'Despoina Markou'] ] },
+  Room: { c: 4, r: 1, pk: ['ClinicName', 'RoomNumber'],
+    cols: ['ClinicName', 'RoomNumber', 'Floor', 'Number_of_beds'],
+    rows: [
+      ['Kardiologiki', 101, 1, 2],
+      ['Kardiologiki', 102, 1, 3],
+      ['Pathologiki', 201, 2, 4],
+      ['Pathologiki', 202, 2, 2],
+      ['Orthopediki', 101, 1, 3],
+      ['Paidiatriki', 301, 3, 4],
+      ['Pathologiki', 203, 2, 3],
+      ['Xeirourgiki', 401, 4, 2],
+      ['Xeirourgiki', 402, 4, 2],
+      ['Oftalmologiki', 501, 5, 1],
+      ['Neurologiki', 601, 6, 2],
+      ['Paidiatriki', 302, 3, 3] ] },
+  Appointment: { c: 1, r: 2, pk: ['AppointmentId'],
+    cols: ['AppointmentId', 'AppointmentDate', 'Reason', 'PatientId', 'DoctorAM'],
+    rows: [
+      [1, '2026-11-20 09:00:00', 'Elegxos piesis', 'AS00001', 10001],
+      [2, '2026-11-20 09:30:00', 'Ponos sto stithos', 'AS00002', 10001],
+      [3, '2026-11-27 10:00:00', 'Epanelegxos', 'AS00001', 10002],
+      [4, '2026-11-21 11:00:00', null, 'AS00003', 10003],
+      [5, '2026-11-22 12:00:00', 'Ponos sto gonato', 'AS00005', 10005],
+      [6, '2026-11-23 13:00:00', 'Ponokefalos', 'AS00006', 10006],
+      [7, '2026-11-24 09:00:00', 'Prin tin epemvasi', 'AS00010', 10007],
+      [8, '2026-11-24 10:00:00', 'Metegxeiritikos elegxos', 'AS00011', 10007],
+      [9, '2026-11-25 11:30:00', 'Tholi orasi', 'AS00012', 10009],
+      [10, '2026-11-26 08:30:00', 'Ponos stin koilia', 'AS00008', 10010],
+      [11, '2026-11-26 09:00:00', null, 'AS00014', 10010],
+      [12, '2026-11-28 12:00:00', 'Arrythmia', 'AS00007', 10011],
+      [13, '2026-11-30 10:30:00', 'Fysikotherapeia', 'AS00009', 10012],
+      [14, '2026-12-01 09:00:00', 'Elegxos piesis', 'AS00001', 10011] ] },
+  Doctor: { c: 2, r: 2, pk: ['AM'],
+    cols: ['AM', 'FirstName', 'LastName', 'YearsOfService', 'Salary', 'ClinicName', 'SpecialtyName'],
+    rows: [
+      [10001, 'Vladimiros', 'Pozidis', 15, '3200.00', 'Kardiologiki', 'Kardiologia'],
+      [10002, 'Dimitra', 'Dernektsi', 12, '2900.50', 'Kardiologiki', 'Kardiologia'],
+      [10003, 'Vasileios', 'Pasxalidis', 22, '3800.00', 'Pathologiki', 'Genikh Iatrikh'],
+      [10004, 'Petros', 'Petridis', 18, '3500.00', 'Pathologiki', 'Genikh Iatrikh'],
+      [10005, 'Mixalis', 'Xristodoulou', 30, '4200.00', 'Orthopediki', 'Orthopediki'],
+      [10006, 'Katerina', 'Papadaki', 8, '2600.00', 'Neurologiki', 'Neurologia'],
+      [10007, 'Georgios', 'Makris', 25, '4000.00', 'Xeirourgiki', 'Xeirourgiki'],
+      [10008, 'Eleni', 'Tsiouri', 10, '2800.00', 'Xeirourgiki', 'Xeirourgiki'],
+      [10009, 'Andreas', 'Karras', 5, '2400.00', 'Oftalmologiki', 'Oftalmologia'],
+      [10010, 'Sofia', 'Lamprou', 14, '3100.00', 'Pathologiki', 'Gastrenterologia'],
+      [10011, 'Nikolaos', 'Zervas', 20, '3700.00', 'Kardiologiki', 'Kardiologia'],
+      [10012, 'Ioanna', 'Rapti', 9, '2650.00', 'Orthopediki', 'Orthopediki'] ] },
+  ClinicMedication: { c: 3, r: 2, pk: ['ClinicName', 'MedicationId'], badge: 'N:M · DIATHETEI',
+    cols: ['ClinicName', 'MedicationId', 'Quantity'],
+    rows: [
+      ['Kardiologiki', 1, 50],
+      ['Kardiologiki', 4, 30],
+      ['Pathologiki', 1, 80],
+      ['Pathologiki', 3, 40],
+      ['Orthopediki', 1, 20],
+      ['Orthopediki', 5, 35],
+      ['Kardiologiki', 8, 25],
+      ['Pathologiki', 7, 60],
+      ['Pathologiki', 9, 45],
+      ['Xeirourgiki', 1, 70],
+      ['Xeirourgiki', 2, 40],
+      ['Xeirourgiki', 3, 30],
+      ['Oftalmologiki', 10, 15],
+      ['Paidiatriki', 1, 25],
+      ['Paidiatriki', 2, 20] ] },
+  Medication: { c: 4, r: 2, pk: ['MedicationId'],
+    cols: ['MedicationId', 'Name', 'Price', 'Description'],
+    rows: [
+      [1, 'Paracetamol', '2.50', 'Analgitiko kai antipyretiko'],
+      [2, 'Ibuprofen', '3.20', 'Antiflegmonodes'],
+      [3, 'Amoxicillin', '6.80', 'Antibiotiko'],
+      [4, 'Furosemide', '4.10', 'Diouritiko'],
+      [5, 'Diclofenac', '5.60', 'Antiflegmonodes gia ponous ton arthroseon'],
+      [6, 'Insulin', '18.90', null],
+      [7, 'Omeprazole', '4.90', 'Prostasia tou stomachou'],
+      [8, 'Atorvastatin', '7.30', 'Meiosi tis xolisterolis'],
+      [9, 'Metformin', '3.60', 'Antidiabitiko'],
+      [10, 'Latanoprost', '12.40', 'Ofthalmikes stagones gia glaukoma'] ] },
+  Specialty: { c: 2, r: 3, pk: ['SpecialtyName'],
+    cols: ['SpecialtyName', 'Category', 'Description'],
+    rows: [
+      ['Kardiologia', 'Pathologikh', 'Diagnosi kai therapeia pathiseon tis kardias'],
+      ['Genikh Iatrikh', 'Pathologikh', 'Genikh diagnosi kai parakolouthisi asthenon'],
+      ['Orthopediki', 'Xeirourgikh', 'Therapeia pathiseon ton oston kai ton arthroseon'],
+      ['Neurologia', 'Pathologikh', 'Pathiseis tou neurikou systimatos'],
+      ['Paidiatriki', 'Pathologikh', null],
+      ['Xeirourgiki', 'Xeirourgikh', 'Genikes xeirourgikes epemvaseis'],
+      ['Oftalmologia', 'Xeirourgikh', 'Pathiseis ton mation'],
+      ['Gastrenterologia', 'Pathologikh', 'Pathiseis tou pepetikou systimatos'] ] },
+  Supplier: { c: 3, r: 3, pk: ['SupplierId'],
+    cols: ['SupplierId', 'CompanyName', 'CompanyType', 'Phone', 'Email'],
+    rows: [
+      [1, 'Farmakeutiki Thrakis', 'AE', '2531012345', 'info@farmthrakis.gr'],
+      [2, 'MedSupply Hellas', 'EPE', '2104567890', 'sales@medsupply.gr'],
+      [3, 'Pharma Nord', 'IKE', '2310987654', 'orders@pharmanord.gr'],
+      [4, 'BioFarm Kavalas', 'OE', '2510223344', 'contact@biofarm.gr'],
+      [5, 'Iatrika Proionta Xanthis', 'AE', '2541055667', 'info@iatrikaxanthis.gr'],
+      [6, 'Hellenic Pharma Logistics', 'AE', '2109876543', 'orders@hpl.gr'],
+      [7, 'Ygeia Distribution', 'EPE', '2310112233', 'info@ygeiadist.gr'] ] },
+  MedicationSupplier: { c: 4, r: 3, pk: ['MedicationId', 'SupplierId'], badge: 'N:M · PROMHTHEYEI',
+    cols: ['MedicationId', 'SupplierId'],
+    rows: [[1, 1], [2, 1], [3, 1], [1, 2], [4, 3], [5, 4], [6, 4],
+           [7, 2], [8, 2], [8, 6], [9, 6], [9, 4], [2, 6], [10, 7]] }
+};
+
+const FKS = [
+  { from: 'MedicalRecord', col: 'PatientId', to: 'Patient', toCol: 'Id', rel: 'EXEI', card: '1:1' },
+  { from: 'Patient', col: 'ClinicName', to: 'Clinic', toCol: 'Name', rel: 'NOSHLEYETAI', card: 'N:1' },
+  { from: 'Doctor', col: 'ClinicName', to: 'Clinic', toCol: 'Name', rel: 'ERGAZETAI', card: 'N:1' },
+  { from: 'Doctor', col: 'SpecialtyName', to: 'Specialty', toCol: 'SpecialtyName', rel: 'EIDIKEYETAI', card: 'N:1' },
+  { from: 'Room', col: 'ClinicName', to: 'Clinic', toCol: 'Name', rel: 'PERIEXEI', card: 'N:1' },
+  { from: 'Appointment', col: 'PatientId', to: 'Patient', toCol: 'Id', rel: 'KLEINEI', card: 'N:1' },
+  { from: 'Appointment', col: 'DoctorAM', to: 'Doctor', toCol: 'AM', rel: 'DIENERGEI', card: 'N:1' },
+  { from: 'ClinicMedication', col: 'ClinicName', to: 'Clinic', toCol: 'Name', rel: 'DIATHETEI', card: 'N:M', link: true },
+  { from: 'ClinicMedication', col: 'MedicationId', to: 'Medication', toCol: 'MedicationId', rel: 'DIATHETEI', card: 'N:M', link: true },
+  { from: 'MedicationSupplier', col: 'MedicationId', to: 'Medication', toCol: 'MedicationId', rel: 'PROMHTHEYEI', card: 'N:M', link: true },
+  { from: 'MedicationSupplier', col: 'SupplierId', to: 'Supplier', toCol: 'SupplierId', rel: 'PROMHTHEYEI', card: 'N:M', link: true }
+];
+
+const LONG_COLS = new Set(['Description']);
+const $ = id => document.getElementById(id);
+const canvas = $('canvas'), stage = $('stage'), viewport = $('viewport');
+const svg = $('edges'), labels = $('labels'), statusEl = $('status');
+const cards = {}, trs = {}, ths = {};
+const colIdx = (t, c) => TABLES[t].cols.indexOf(c);
+const DEFAULT_STATUS = 'Πέρασε τον κέρσορα ή πάτα μια γραμμή για να δεις με ποιες εγγραφές συνδέεται.';
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+// ---- Build the table cards ----
+for (const [name, t] of Object.entries(TABLES)) {
+  const fkCols = new Set(FKS.filter(f => f.from === name).map(f => f.col));
+  const card = el('div', 'card');
+  card.style.gridColumn = t.c;
+  card.style.gridRow = t.r;
+  const h = el('div', 'card-h');
+  h.append(el('span', 'name', name));
+  if (t.badge) h.append(el('span', 'badge', t.badge));
+  h.append(el('span', 'count', t.rows.length + ' εγγραφές'));
+  card.append(h);
+
+  const table = el('table');
+  const thead = el('thead'), hr = el('tr');
+  ths[name] = {};
+  for (const c of t.cols) {
+    const isPk = t.pk.includes(c), isFk = fkCols.has(c);
+    const th = el('th', isPk ? 'pk' : isFk ? 'fk' : '', c);
+    if (isPk) th.append(el('span', 'k pk', 'PK'));
+    if (isFk) th.append(el('span', 'k fk', 'FK'));
+    ths[name][c] = th;
+    hr.append(th);
+  }
+  thead.append(hr);
+  const tbody = el('tbody');
+  trs[name] = t.rows.map((row, i) => {
+    const tr = el('tr');
+    tr.dataset.t = name;
+    tr.dataset.i = i;
+    row.forEach((v, j) => {
+      const td = el('td', v === null ? 'null' : LONG_COLS.has(t.cols[j]) ? 'long' : '', v === null ? 'NULL' : String(v));
+      if (v !== null && LONG_COLS.has(t.cols[j])) td.title = v;
+      tr.append(td);
+    });
+    tbody.append(tr);
+    return tr;
+  });
+  table.append(thead, tbody);
+  card.append(table);
+  canvas.append(card);
+  cards[name] = card;
+}
+
+// ---- Zoom ----
+let scale = 1;
+function applyScale() {
+  stage.style.width = canvas.offsetWidth * scale + 'px';
+  stage.style.height = canvas.offsetHeight * scale + 'px';
+  canvas.style.transform = `scale(${scale})`;
+}
+function fitScale() { return Math.min(1, (viewport.clientWidth - 2) / canvas.offsetWidth); }
+$('zoomIn').onclick = () => { scale = Math.min(1.6, scale + 0.1); applyScale(); };
+$('zoomOut').onclick = () => { scale = Math.max(0.2, scale - 0.1); applyScale(); };
+$('zoomFit').onclick = () => { scale = fitScale(); applyScale(); };
+$('zoom100').onclick = () => { scale = 1; applyScale(); };
+
+// ---- Arrows ----
+const edgePaths = [], edgeLabels = [], edgeMids = [];
+function box(e) {
+  const a = e.getBoundingClientRect(), c = canvas.getBoundingClientRect();
+  return { l: (a.left - c.left) / scale, t: (a.top - c.top) / scale, w: a.width / scale, h: a.height / scale };
+}
+function drawEdges() {
+  svg.setAttribute('width', canvas.offsetWidth);
+  svg.setAttribute('height', canvas.offsetHeight);
+  svg.querySelectorAll('path.e').forEach(p => p.remove());
+  labels.textContent = '';
+  edgePaths.length = edgeLabels.length = edgeMids.length = 0;
+
+  const geo = FKS.map(f => {
+    const s = box(cards[f.from]), t = box(cards[f.to]);
+    let ss, ts;
+    if (t.l >= s.l + s.w) { ss = 'R'; ts = 'L'; }
+    else if (t.l + t.w <= s.l) { ss = 'L'; ts = 'R'; }
+    else if (t.t >= s.t + s.h) { ss = 'B'; ts = 'T'; }
+    else { ss = 'T'; ts = 'B'; }
+    return { f, s, t, ss, ts };
+  });
+
+  // Spread arrows that share the same side of a card so they don't sit on top of each other.
+  const groups = {};
+  geo.forEach((g, i) => {
+    (groups[g.f.from + g.ss] ||= []).push({ i, end: 's', other: g.t });
+    (groups[g.f.to + g.ts] ||= []).push({ i, end: 't', other: g.s });
+  });
+  const off = {};
+  for (const [key, list] of Object.entries(groups)) {
+    const vertSide = /[LR]$/.test(key);
+    list.sort((a, b) => vertSide ? (a.other.t - b.other.t) : (a.other.l - b.other.l));
+    list.forEach((m, k) => { off[m.i + m.end] = (k - (list.length - 1) / 2) * 12; });
+  }
+
+  geo.forEach((g, i) => {
+    const { f, s, t, ss, ts } = g;
+    const point = (tableName, b, side, col, o) => {
+      const head = box(cards[tableName].querySelector('thead tr'));
+      const th = box(ths[tableName][col]);
+      if (side === 'R') return [b.l + b.w, head.t + head.h / 2 + o];
+      if (side === 'L') return [b.l, head.t + head.h / 2 + o];
+      if (side === 'B') return [th.l + th.w / 2 + o, b.t + b.h];
+      return [th.l + th.w / 2 + o, b.t];
+    };
+    const [sx, sy] = point(f.from, s, ss, f.col, off[i + 's']);
+    const [tx, ty] = point(f.to, t, ts, f.toCol, off[i + 't']);
+    let c1, c2;
+    if (ss === 'R' || ss === 'L') {
+      const dir = ss === 'R' ? 1 : -1, d = Math.max(50, Math.abs(tx - sx) / 2);
+      c1 = [sx + dir * d, sy]; c2 = [tx - dir * d, ty];
+    } else {
+      const dir = ss === 'B' ? 1 : -1, d = Math.max(40, Math.abs(ty - sy) / 2);
+      c1 = [sx, sy + dir * d]; c2 = [tx, ty - dir * d];
+    }
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', `M${sx},${sy} C${c1} ${c2} ${tx},${ty}`);
+    p.setAttribute('class', 'e');
+    p.setAttribute('marker-end', 'url(#ah)');
+    svg.append(p);
+    edgePaths[i] = p;
+
+    const mx = (sx + 3 * c1[0] + 3 * c2[0] + tx) / 8, my = (sy + 3 * c1[1] + 3 * c2[1] + ty) / 8;
+    edgeMids[i] = [mx, my];
+    const lbl = el('div', 'lbl', f.link ? f.rel : `${f.rel} · ${f.card}`);
+    lbl.style.left = mx + 'px';
+    lbl.style.top = my + 'px';
+    labels.append(lbl);
+    edgeLabels[i] = lbl;
+  });
+}
+
+// ---- Highlighting ----
+let pinned = null;
+function clearHL() {
+  document.querySelectorAll('tr.sel, tr.rel').forEach(e => e.classList.remove('sel', 'rel'));
+  document.querySelectorAll('td.key').forEach(e => e.classList.remove('key'));
+  document.querySelectorAll('th.hit').forEach(e => e.classList.remove('hit'));
+  document.querySelectorAll('.card.on, .join.on').forEach(e => e.classList.remove('on'));
+  edgePaths.forEach(p => { p.classList.remove('on'); p.setAttribute('marker-end', 'url(#ah)'); });
+  edgeLabels.forEach(l => l.classList.remove('on'));
+  svg.classList.remove('dim');
+  labels.classList.remove('dim');
+  statusEl.textContent = DEFAULT_STATUS;
+}
+function lightEdge(i) {
+  edgePaths[i].classList.add('on');
+  edgePaths[i].setAttribute('marker-end', 'url(#ahOn)');
+  edgeLabels[i].classList.add('on');
+  svg.classList.add('dim');
+  labels.classList.add('dim');
+}
+function markRow(t, i, keyCol) {
+  trs[t][i].classList.add('rel');
+  trs[t][i].children[colIdx(t, keyCol)].classList.add('key');
+}
+function showRow(t, i) {
+  clearHL();
+  const row = TABLES[t].rows[i];
+  trs[t][i].classList.add('sel');
+  cards[t].classList.add('on');
+  const counts = {};
+  FKS.forEach((f, k) => {
+    let hits = 0;
+    if (f.from === t) {
+      const v = row[colIdx(t, f.col)];
+      TABLES[f.to].rows.forEach((r, j) => { if (r[colIdx(f.to, f.toCol)] === v) { markRow(f.to, j, f.toCol); hits++; } });
+      if (hits) trs[t][i].children[colIdx(t, f.col)].classList.add('key');
+      if (hits) { counts[f.to] = (counts[f.to] || 0) + hits; cards[f.to].classList.add('on'); }
+    }
+    if (f.to === t) {
+      const v = row[colIdx(t, f.toCol)];
+      let h2 = 0;
+      TABLES[f.from].rows.forEach((r, j) => { if (r[colIdx(f.from, f.col)] === v) { markRow(f.from, j, f.col); h2++; } });
+      if (h2) { counts[f.from] = (counts[f.from] || 0) + h2; cards[f.from].classList.add('on'); }
+      hits += h2;
+    }
+    if (hits) lightEdge(k);
+  });
+  const pkVal = TABLES[t].pk.map(c => row[colIdx(t, c)]).join(', ');
+  statusEl.textContent = '';
+  statusEl.append(el('b', null, `${t} (${pkVal})`), ' → ');
+  const entries = Object.entries(counts);
+  if (!entries.length) statusEl.append('καμία συνδεδεμένη εγγραφή');
+  entries.forEach(([name, n], k) => {
+    if (k) statusEl.append(', ');
+    statusEl.append(el('span', 'hit', name), ` ×${n}`);
+  });
+}
+function showEdge(i) {
+  clearHL();
+  const f = FKS[i];
+  lightEdge(i);
+  cards[f.from].classList.add('on');
+  cards[f.to].classList.add('on');
+  ths[f.from][f.col].classList.add('hit');
+  ths[f.to][f.toCol].classList.add('hit');
+  joinEls[i].classList.add('on');
+  statusEl.textContent = '';
+  statusEl.append(el('span', 'hit', `${f.from}.${f.col}`), ' = ', el('span', 'hit', `${f.to}.${f.toCol}`), `  (${f.rel}, ${f.card})`);
+}
+
+canvas.addEventListener('mouseover', e => {
+  if (pinned) return;
+  const tr = e.target.closest('tbody tr');
+  if (tr) showRow(tr.dataset.t, +tr.dataset.i); else clearHL();
+});
+canvas.addEventListener('mouseleave', () => { if (!pinned) clearHL(); });
+canvas.addEventListener('click', e => {
+  const tr = e.target.closest('tbody tr');
+  if (!tr) { pinned = null; clearHL(); return; }
+  const key = tr.dataset.t + ':' + tr.dataset.i;
+  if (pinned === key) { pinned = null; clearHL(); return; }
+  pinned = key;
+  showRow(tr.dataset.t, +tr.dataset.i);
+});
+
+// ---- JOIN cheat sheet ----
+const joinList = $('joinList');
+const joinEls = [];
+function sqlBlock(text) {
+  const pre = el('pre');
+  text.split(/(\bFROM\b|\bJOIN\b|\bON\b)/).forEach(part => {
+    if (['FROM', 'JOIN', 'ON'].includes(part)) pre.append(el('span', 'kw', part)); else pre.append(part);
+  });
+  return pre;
+}
+function joinCard(title, tag, sql, onPick) {
+  const d = el('div', 'join');
+  d.tabIndex = 0;
+  const top = el('div', 'join-top');
+  top.append(el('span', 'rel', title), el('span', 'card-tag', tag));
+  const btn = el('button', null, 'Αντιγραφή');
+  btn.type = 'button';
+  const pre = sqlBlock(sql);
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const done = () => { btn.textContent = 'Αντιγράφηκε'; setTimeout(() => { btn.textContent = 'Αντιγραφή'; }, 1400); };
+    const fallback = () => { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+    try { navigator.clipboard.writeText(sql).then(done, fallback); } catch { fallback(); }
+  });
+  top.append(btn);
+  d.append(top, pre);
+  if (onPick) {
+    d.addEventListener('click', onPick);
+    d.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } });
+  }
+  joinList.append(d);
+  return d;
+}
+FKS.forEach((f, i) => {
+  const sql = `FROM ${f.from}\nJOIN ${f.to} ON ${f.from}.${f.col} = ${f.to}.${f.toCol}`;
+  joinEls[i] = joinCard(f.rel, f.link ? `${f.from} → ${f.to} (μέρος της N:M)` : `${f.from} → ${f.to} · ${f.card}`, sql, () => {
+    pinned = 'edge:' + i;
+    showEdge(i);
+    const [mx, my] = edgeMids[i];
+    viewport.scrollTo({ left: mx * scale - viewport.clientWidth / 2, top: my * scale - viewport.clientHeight / 2, behavior: 'smooth' });
+    viewport.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+});
+joinCard('DIATHETEI ολόκληρη', 'Clinic ↔ Medication (N:M)',
+  'FROM Clinic\nJOIN ClinicMedication ON ClinicMedication.ClinicName = Clinic.Name\nJOIN Medication ON Medication.MedicationId = ClinicMedication.MedicationId');
+joinCard('PROMHTHEYEI ολόκληρη', 'Medication ↔ Supplier (N:M)',
+  'FROM Medication\nJOIN MedicationSupplier ON MedicationSupplier.MedicationId = Medication.MedicationId\nJOIN Supplier ON Supplier.SupplierId = MedicationSupplier.SupplierId');
+
+// ---- Start ----
+statusEl.textContent = DEFAULT_STATUS;
+function layout() { applyScale(); drawEdges(); }
+scale = Math.max(0.45, fitScale());
+layout();
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { scale = Math.max(0.45, fitScale()); layout(); });
+let rt;
+window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(layout, 120); });
+</script>
+</body>
+</html>
