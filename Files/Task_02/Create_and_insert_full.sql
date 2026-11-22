@@ -30,7 +30,7 @@ CREATE TABLE Patient (
     FirstName        VARCHAR(20) NOT NULL,
     DateOfBirth      DATE NOT NULL,
     Gender           ENUM('M', 'F') NOT NULL,
-    ClinicName       VARCHAR(50) NOT NULL,       -- "is hospitalized in" (N:1, total participation)
+    ClinicName       VARCHAR(50) NOT NULL,      
     PRIMARY KEY (Id),
     FOREIGN KEY (ClinicName) REFERENCES Clinic(Name)
 );
@@ -41,8 +41,8 @@ CREATE TABLE Doctor (
     LastName         VARCHAR(30) NOT NULL,
     YearsOfService   INT NOT NULL CHECK (YearsOfService BETWEEN 0 AND 50),
     Salary           DECIMAL(8,2) NOT NULL,
-    ClinicName       VARCHAR(50) NOT NULL,       -- "works in" (N:1, total participation)
-    SpecialtyName    VARCHAR(50) NOT NULL,       -- "has specialty" (N:1, total participation)
+    ClinicName       VARCHAR(50) NOT NULL,       
+    SpecialtyName    VARCHAR(50) NOT NULL,       
     PRIMARY KEY (AM),
     FOREIGN KEY (ClinicName) REFERENCES Clinic(Name),
     FOREIGN KEY (SpecialtyName) REFERENCES Specialty(SpecialtyName)
@@ -51,12 +51,12 @@ CREATE TABLE Doctor (
 CREATE TABLE MedicalRecord (
     RecordId         INT NOT NULL AUTO_INCREMENT,
     AMKA             CHAR(11) NOT NULL,
-    CreationDate     DATE NOT NULL,              -- DATE instead of TIMESTAMP (no 2038 limit, no time zone conversion)
+    CreationDate     DATE NOT NULL,              
     BloodType        ENUM('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-') NOT NULL,
     PatientId        CHAR(7) NOT NULL,
     PRIMARY KEY (RecordId),
     UNIQUE (AMKA),
-    UNIQUE (PatientId),                          -- UNIQUE makes the relationship 1:1
+    UNIQUE (PatientId),                          
     FOREIGN KEY (PatientId) REFERENCES Patient(Id)
 );
 -- MEDICATION
@@ -67,7 +67,7 @@ CREATE TABLE Medication (
     Description      TEXT,
     PRIMARY KEY (MedicationId)
 );
--- SUPPLIER (new entity: PROMHTHEUTHS)
+-- SUPPLIER
 CREATE TABLE Supplier (
     SupplierId       INT NOT NULL AUTO_INCREMENT,
     CompanyName      VARCHAR(50) NOT NULL,
@@ -76,19 +76,18 @@ CREATE TABLE Supplier (
     Email            VARCHAR(100) NOT NULL,
     PRIMARY KEY (SupplierId)
 );
--- MEDICATION SUPPLIER (M:N relationship "supplies": a supplier supplies many
--- medications and a medication can come from many suppliers)
+-- MEDICATION SUPPLIER
 CREATE TABLE MedicationSupplier (
     MedicationId     INT NOT NULL,
     SupplierId       INT NOT NULL,
-    PRIMARY KEY (MedicationId, SupplierId),      -- composite key: no duplicate pairs
+    PRIMARY KEY (MedicationId, SupplierId),      
     FOREIGN KEY (MedicationId) REFERENCES Medication(MedicationId)
         ON DELETE CASCADE,
     FOREIGN KEY (SupplierId) REFERENCES Supplier(SupplierId)
         ON DELETE CASCADE
 );
 
--- CLINIC MEDICATION (M:N relationship "has" between Clinic and Medication)
+-- CLINIC MEDICATION 
 CREATE TABLE ClinicMedication (
     ClinicName       VARCHAR(50) NOT NULL,
     MedicationId     INT NOT NULL,
@@ -105,18 +104,16 @@ CREATE TABLE Room (
     RoomNumber       INT NOT NULL,
     Floor            INT NOT NULL,
     Number_of_beds	 INT NOT NULL, 
-    PRIMARY KEY (ClinicName, RoomNumber),        -- same room number may exist in another clinic
+    PRIMARY KEY (ClinicName, RoomNumber),        
     FOREIGN KEY (ClinicName) REFERENCES Clinic(Name)
 );
 -- APPOINTMENT
--- The clinic is NOT stored here: it is found through the doctor
--- (Appointment -> Doctor -> Clinic), so it cannot become inconsistent.
 CREATE TABLE Appointment (
     AppointmentId    INT NOT NULL AUTO_INCREMENT,
     AppointmentDate  DATETIME NOT NULL,
-    Reason           VARCHAR(100),               -- optional: why the patient booked
-    PatientId        CHAR(7) NOT NULL,           -- "books" (1:N, total participation)
-    DoctorAM         INT NOT NULL,               -- "performs" (1:N, total participation)
+    Reason           VARCHAR(100),               
+    PatientId        CHAR(7) NOT NULL,           
+    DoctorAM         INT NOT NULL,               
     PRIMARY KEY (AppointmentId),
     -- A doctor cannot have two appointments at the same time.
     UNIQUE (DoctorAM, AppointmentDate),
@@ -137,7 +134,6 @@ CREATE TABLE Appointment (
 --      δύο Εγγραφές από τον πρώτο Πίνακα).
 -- =====================================================================
 -- CLINIC
--- "Neurologiki" has no patients and "Paidiatriki" has no doctors (partial participation).
 INSERT INTO Clinic (Name, Area, Phone, Email, YearBuilt, SupervisorName)
 VALUES
 ('Kardiologiki', 120.50, '2310123456', 'kardiologiki@hospital.gr', 1998, 'Nikolaos Papadopoulos'),
@@ -148,7 +144,6 @@ VALUES
 ('Xeirourgiki', 180.00, '2310678901', 'xeirourgiki@hospital.gr', 2001, 'Konstantinos Alexiou'),
 ('Oftalmologiki', 85.50, '2310789012', 'oftalmologiki@hospital.gr', 2018, 'Despoina Markou');
 -- SPECIALTY
--- "Paidiatriki" has no doctor yet (partial participation of Specialty).
 INSERT INTO Specialty (SpecialtyName, Category, Description)
 VALUES
 ('Kardiologia', 'Pathologikh', 'Diagnosi kai therapeia pathiseon tis kardias'),
@@ -160,7 +155,6 @@ VALUES
 ('Oftalmologia', 'Xeirourgikh', 'Pathiseis ton mation'),
 ('Gastrenterologia', 'Pathologikh', 'Pathiseis tou pepetikou systimatos');
 -- PATIENT
--- NOSHLEYETAI (N:1): Kardiologiki has 3 patients and Pathologiki has 4.
 INSERT INTO Patient (Id, LastName, FirstName, DateOfBirth, Gender, ClinicName)
 VALUES
 ('AS00001', 'Antoniou', 'Georgios', '1975-03-12', 'M', 'Kardiologiki'),
@@ -178,8 +172,6 @@ VALUES
 ('AS00013', 'Lazaridis', 'Christos', '2018-11-30', 'M', 'Paidiatriki'),
 ('AS00014', 'Alexiou', 'Evangelia', '1949-01-05', 'F', 'Pathologiki');
 -- DOCTOR
--- ERGAZETAI (N:1): Kardiologiki and Pathologiki have 3 doctors each, Xeirourgiki has 2.
--- EIDIKEYETAI (N:1): Kardiologia has 3 doctors, Genikh Iatrikh and Xeirourgiki have 2 each.
 INSERT INTO Doctor (AM, FirstName, LastName, YearsOfService, Salary, ClinicName, SpecialtyName)
 VALUES
 (10001, 'Vladimiros', 'Pozidis', 15, 3200.00, 'Kardiologiki', 'Kardiologia'),
@@ -195,8 +187,6 @@ VALUES
 (10011, 'Nikolaos', 'Zervas', 20, 3700.00, 'Kardiologiki', 'Kardiologia'),
 (10012, 'Ioanna', 'Rapti', 9, 2650.00, 'Orthopediki', 'Orthopediki');
 -- MEDICAL RECORD
--- EXEI (1:1): exactly one record for every patient (total participation on both sides).
--- AMKA starts with the patient's date of birth (DDMMYY).
 INSERT INTO MedicalRecord (AMKA, CreationDate, BloodType, PatientId)
 VALUES
 ('12037501234', '2010-04-15', 'A+', 'AS00001'),
@@ -214,7 +204,6 @@ VALUES
 ('30111813567', '2018-12-02', 'B+', 'AS00013'),
 ('05014914678', '2004-02-17', 'A+', 'AS00014');
 -- MEDICATION
--- Ids are given explicitly so the relationship tables below are easy to read.
 INSERT INTO Medication (MedicationId, Name, Price, Description)
 VALUES
 (1, 'Paracetamol', 2.50, 'Analgitiko kai antipyretiko'),
@@ -228,7 +217,6 @@ VALUES
 (9, 'Metformin', 3.60, 'Antidiabitiko'),
 (10, 'Latanoprost', 12.40, 'Ofthalmikes stagones gia glaukoma');
 -- SUPPLIER
--- Supplier 5 supplies no medication yet (partial participation of Supplier).
 INSERT INTO Supplier (SupplierId, CompanyName, CompanyType, Phone, Email)
 VALUES
 (1, 'Farmakeutiki Thrakis', 'AE', '2531012345', 'info@farmthrakis.gr'),
@@ -239,9 +227,6 @@ VALUES
 (6, 'Hellenic Pharma Logistics', 'AE', '2109876543', 'orders@hpl.gr'),
 (7, 'Ygeia Distribution', 'EPE', '2310112233', 'info@ygeiadist.gr');
 -- MEDICATION SUPPLIER
--- PROMHTHEYEI (N:M): supplier 1 supplies medications 1, 2 and 3,
--- and medication 1 comes from suppliers 1 and 2.
--- Every medication has at least one supplier (total participation of Medication).
 INSERT INTO MedicationSupplier (MedicationId, SupplierId)
 VALUES
 (1, 1),
@@ -259,9 +244,6 @@ VALUES
 (2, 6),
 (10, 7);
 -- CLINIC MEDICATION
--- DIATHETEI (N:M): Kardiologiki has medications 1 and 4,
--- and medication 1 is in Kardiologiki, Pathologiki and Orthopediki.
--- Medication 6 is in no clinic (partial participation).
 INSERT INTO ClinicMedication (ClinicName, MedicationId, Quantity)
 VALUES
 ('Kardiologiki', 1, 50),
@@ -280,8 +262,6 @@ VALUES
 ('Paidiatriki', 1, 25),
 ('Paidiatriki', 2, 20);
 -- ROOM
--- PERIEXEI (1:N): Pathologiki has 3 rooms, Kardiologiki, Xeirourgiki and Paidiatriki have 2 each.
--- Room 101 exists in two clinics, which the composite key allows.
 INSERT INTO Room (ClinicName, RoomNumber, Floor, Number_of_beds)
 VALUES
 ('Kardiologiki', 101, 1, 2),
@@ -297,8 +277,6 @@ VALUES
 ('Neurologiki', 601, 6, 2),
 ('Paidiatriki', 302, 3, 3);
 -- APPOINTMENT
--- KLEINEI (1:N): patient AS00001 has 3 appointments.
--- DIENERGEI (1:N): doctors 10001, 10007 and 10010 have 2 appointments each.
 INSERT INTO Appointment (AppointmentDate, Reason, PatientId, DoctorAM)
 VALUES
 ('2026-11-20 09:00:00', 'Elegxos piesis', 'AS00001', 10001),
@@ -316,7 +294,6 @@ VALUES
 ('2026-11-30 10:30:00', 'Fysikotherapeia', 'AS00009', 10012),
 ('2026-12-01 09:00:00', 'Elegxos piesis', 'AS00001', 10011);
 
--- VERIFY TABLES
 SELECT * FROM Clinic;
 SELECT * FROM Specialty;
 SELECT * FROM Patient;
