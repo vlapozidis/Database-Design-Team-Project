@@ -291,25 +291,4 @@ SELECT * FROM Medication WHERE Name = 'Aspirin';
 --     (Βοήθεια: BEFORE UPDATE, OLD, NEW, SIGNAL SQLSTATE '45000')
 
 -- Δημιουργία εναύσματος
-DELIMITER $
-
-DROP TRIGGER IF EXISTS ElegxosMisthou $
-
-CREATE TRIGGER ElegxosMisthou
-BEFORE UPDATE ON Doctor
-FOR EACH ROW
-BEGIN
-    IF NEW.Salary < OLD.Salary THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Ο μισθός δεν μπορεί να μειωθεί';
-    END IF;
-END $
-
-DELIMITER ;
-
--- Χρήση εναύσματος
-UPDATE Doctor SET Salary = 2000 WHERE AM = 10006;   -- σφάλμα: μείωση
-UPDATE Doctor SET Salary = 2860 WHERE AM = 10006;   -- γίνεται κανονικά
-
-SELECT AM, FirstName, LastName, Salary FROM Doctor WHERE AM = 10006;
 
