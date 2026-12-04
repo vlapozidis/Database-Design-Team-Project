@@ -29,6 +29,10 @@ ORDER BY Salary DESC;
 -- 4c. Να βρείτε τις γυναίκες ασθενείς που νοσηλεύονται στην Kardiologiki
 --     ή στην Pathologiki.
 
+SELECT Id, LastName, FirstName, ClinicName
+FROM Patient
+WHERE Gender = 'F'                                        
+AND (ClinicName = 'Kardiologiki' OR ClinicName = 'Pathologiki');   
 
 
 
@@ -76,7 +80,11 @@ WHERE Salary > (SELECT AVG(Salary) FROM Doctor);
 --     προμηθευτές, και όσοι δεν προμηθεύουν κανένα φάρμακο να έχουν 0.
 --     (Αναμενόμενο: 7 γραμμές, ο Iatrika Proionta Xanthis με 0.
 --      Προσοχή: COUNT(*) και COUNT(στήλη) δεν δίνουν το ίδιο εδώ)
-
+SELECT Supplier.CompanyName, COUNT(MedicationSupplier.MedicationId), IFNULL(AVG(Medication.Price), 0)
+FROM Supplier
+LEFT JOIN MedicationSupplier ON MedicationSupplier.SupplierId = Supplier.SupplierId
+LEFT JOIN Medication ON Medication.MedicationId = MedicationSupplier.MedicationId
+GROUP BY Supplier.SupplierId, Supplier.CompanyName;
 
 
 
@@ -123,6 +131,10 @@ ORDER BY Plithos DESC;
 --     Να βρείτε τους ασθενείς που δεν έχουν κλείσει κανένα ραντεβού.
 --     Εμφανίστε κωδικό, ονοματεπώνυμο και κλινική.
 --     (Αναμενόμενο: 2 γραμμές)
+SELECT Patient.Id, Patient.LastName, Patient.FirstName, Patient.ClinicName
+FROM Patient
+LEFT JOIN Appointment ON Appointment.PatientId = Patient.Id
+WHERE Appointment.AppointmentId IS NULL;
 
 
 
@@ -174,9 +186,24 @@ WHERE BloodType IN ('O+', 'O-');
 --          (Αναμενόμενο: 4 γραμμές)
 
 -- Δημιουργία όψης
+CREATE VIEW DoctorCard AS
+SELECT Doctor.AM, Doctor.FirstName, Doctor.LastName,          
+       Doctor.SpecialtyName, Specialty.Category,              
+       Doctor.ClinicName, Clinic.Email AS ClinicEmail,        
+       COUNT(Appointment.AppointmentId) AS Plithos_Rantevou  
 
+JOIN Specialty ON Specialty.SpecialtyName = Doctor.SpecialtyName  
+JOIN Clinic ON Clinic.Name = Doctor.ClinicName                     
+LEFT JOIN Appointment ON Appointment.DoctorAM = Doctor.AM          
+GROUP BY Doctor.AM, Doctor.FirstName, Doctor.LastName,             
+         Doctor.SpecialtyName, Specialty.Category,                 
+         Doctor.ClinicName, Clinic.Email;                          
 
 -- Εμφάνιση όψης
+SELECT * FROM DoctorCard;                                         
+
+SELECT * FROM DoctorCard
+WHERE Category = 'Xeirourgikh' AND Plithos_Rantevou >= 1;  
 
 
 
@@ -218,6 +245,8 @@ DELIMITER ;
 CALL Auksish(10009, 10);   -- 2400.00 -> 2640.00
 CALL Auksish(99999, 10);   -- Ο γιατρός δεν βρέθηκε
 
+
+
 -- 8.2 Να φτιάξετε μια διαδικασία που παίρνει όνομα κλινικής, κωδικό
 --     φαρμάκου και ποσότητα, και προσθέτει την ποσότητα στο απόθεμα της
 --     κλινικής:
@@ -232,11 +261,34 @@ CALL Auksish(99999, 10);   -- Ο γιατρός δεν βρέθηκε
 --       - Dermatologiki, φάρμακο 1, ποσότητα 5 (πρέπει να βγει το μήνυμα)
 
 -- Δημιουργία διαδικασίας
+DELIMITER $                                                 
+DROP PROCEDURE IF EXISTS AuksishApothematos $               
 
+CREATE PROCEDURE AuksishApothematos(IN Klinikh VARCHAR(50), IN FarmakoId INT, IN Posotita INT)   
+BEGIN
+    IF NOT EXISTS (SELECT Clinic.Name FROM Clinic WHERE Clinic.Name = Klinikh) THEN   
+        SELECT 'Η κλινική δεν βρέθηκε' AS Minima;           
+    ELSE
+        IF EXISTS (SELECT 1 FROM ClinicMedication         
+                   WHERE ClinicMedication.ClinicName = Klinikh AND ClinicMedication.MedicationId = FarmakoId) THEN
+            UPDATE ClinicMedication                          
+            WHERE ClinicMedication.ClinicName = Klinikh AND ClinicMedication.MedicationId = FarmakoId;
+        ELSE
+            INSERT INTO ClinicMedication (ClinicName, MedicationId, Quantity)   
+            VALUES (Klinikh, FarmakoId, Posotita);
+        END IF;
 
+        SELECT Medication.Name, ClinicMedication.Quantity    
+        JOIN Medication ON Medication.MedicationId = ClinicMedication.MedicationId   
+        WHERE ClinicMedication.ClinicName = Klinikh;
+    END IF;
+END $
+
+DELIMITER ;                                               
 -- Χρήση διαδικασίας
-
-
+CALL AuksishApothematos('Kardiologiki', 1, 20);           
+CALL AuksishApothematos('Neurologiki', 6, 10);              
+CALL AuksishApothematos('Dermatologiki', 1, 5);             
 
 
 -- =====================================================================
@@ -292,3 +344,25 @@ SELECT * FROM Medication WHERE Name = 'Aspirin';
 
 -- Δημιουργία εναύσματος
 
+-- Δημιουργία εναύσματος
+DELIMITER $                                              
+
+DROP TRIGGER IF EXISTS ElegxosMisthou $                  
+
+CREATE TRIGGER ElegxosMisthou
+BEFORE UPDATE ON Doctor                                  
+FOR EACH ROW                                             
+BEGIN
+    IF NEW.Salary < OLD.Salary THEN                      
+        SIGNAL SQLSTATE '45000'                         
+        SET MESSAGE_TEXT = 'Ο νέος μισθός δεν μπορεί να είναι μικρότερος από τον παλιό';
+    END IF;
+END $
+
+DELIMITER ;                                            
+
+-- Χρήση εναύσματος
+UPDATE Doctor SET Salary = 2000 WHERE AM = 10006;       
+UPDATE Doctor SET Salary = 2860 WHERE AM = 10006;       
+
+SELECT AM, LastName, Salary FROM Doctor WHERE AM = 10006;   
