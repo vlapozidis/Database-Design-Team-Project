@@ -190,8 +190,8 @@ CREATE VIEW DoctorCard AS
 SELECT Doctor.AM, Doctor.FirstName, Doctor.LastName,          
        Doctor.SpecialtyName, Specialty.Category,              
        Doctor.ClinicName, Clinic.Email AS ClinicEmail,        
-       COUNT(Appointment.AppointmentId) AS Plithos_Rantevou  
-
+       COUNT(Appointment.AppointmentId) AS Plithos_Rantevou
+FROM Doctor
 JOIN Specialty ON Specialty.SpecialtyName = Doctor.SpecialtyName  
 JOIN Clinic ON Clinic.Name = Doctor.ClinicName                     
 LEFT JOIN Appointment ON Appointment.DoctorAM = Doctor.AM          
@@ -271,14 +271,16 @@ BEGIN
     ELSE
         IF EXISTS (SELECT 1 FROM ClinicMedication         
                    WHERE ClinicMedication.ClinicName = Klinikh AND ClinicMedication.MedicationId = FarmakoId) THEN
-            UPDATE ClinicMedication                          
+            UPDATE ClinicMedication
+            SET Quantity = Quantity + Posotita
             WHERE ClinicMedication.ClinicName = Klinikh AND ClinicMedication.MedicationId = FarmakoId;
         ELSE
             INSERT INTO ClinicMedication (ClinicName, MedicationId, Quantity)   
             VALUES (Klinikh, FarmakoId, Posotita);
         END IF;
 
-        SELECT Medication.Name, ClinicMedication.Quantity    
+        SELECT Medication.Name, ClinicMedication.Quantity
+        FROM ClinicMedication
         JOIN Medication ON Medication.MedicationId = ClinicMedication.MedicationId   
         WHERE ClinicMedication.ClinicName = Klinikh;
     END IF;
@@ -341,8 +343,6 @@ SELECT * FROM Medication WHERE Name = 'Aspirin';
 --       - νέος μισθός 2000 (σφάλμα, μείωση)
 --       - νέος μισθός 2860 (αύξηση, πρέπει να γίνει κανονικά)
 --     (Βοήθεια: BEFORE UPDATE, OLD, NEW, SIGNAL SQLSTATE '45000')
-
--- Δημιουργία εναύσματος
 
 -- Δημιουργία εναύσματος
 DELIMITER $                                              
