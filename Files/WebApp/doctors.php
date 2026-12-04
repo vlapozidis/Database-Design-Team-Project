@@ -8,6 +8,13 @@ if ($isPost) {
 }
 
 $clinics = $pdo->query('SELECT Name FROM Clinic ORDER BY Name')->fetchAll(PDO::FETCH_COLUMN);
+// Επόμενος ελεύθερος ΑΜ (μεγαλύτερος + 1, ξεκινώντας από 10001). Τον βάζει ο server σε κάθε νέο γιατρό,
+// ώστε ο χρήστης να μην μπορεί να γράψει ΑΜ που υπάρχει ήδη.
+function next_doctor_am(PDO $pdo): string
+{
+    return (string) max(10001, (int) $pdo->query('SELECT MAX(AM) FROM Doctor')->fetchColumn() + 1);
+}
+
 $specialties = $pdo->query(
     'SELECT SpecialtyName FROM Specialty ORDER BY SpecialtyName'
 )->fetchAll(PDO::FETCH_COLUMN);
@@ -21,15 +28,22 @@ if ($isPost) {
         $input[$field] = is_string($value) && mb_check_encoding($value, 'UTF-8') ? trim($value) : '';
     }
 
+    // Νέος γιατρός: ο ΑΜ δεν έρχεται από τη φόρμα, τον υπολογίζει ο server
+    if ($action === 'insert') {
+        $input['am'] = next_doctor_am($pdo);
+    }
     $am = $input['am'];
     $validAM = preg_match('/^[1-9][0-9]{4}$/D', $am);
     $errors = [];
 
-    if (($action === 'insert' || $action === 'delete') && !$validAM) {
+    if (in_array($action, ['insert', 'update', 'delete'], true) && !$validAM) {
         $errors['am'] = 'Ο ΑΜ πρέπει να είναι από 10000 έως 99999.';
     }
+    // Μετά από σφάλμα στην επεξεργασία επιστρέφουμε στη φόρμα επεξεργασίας
+    $backUrl = $action === 'update' && $validAM ? 'doctors.php?edit=' . $am : 'doctors.php';
 
-    if ($action === 'insert') {
+    // Εισαγωγή και επεξεργασία έχουν τους ίδιους ελέγχους
+    if ($action === 'insert' || $action === 'update') {
         if ($input['first_name'] === '' || mb_strlen($input['first_name']) > 20) {
             $errors['first_name'] = 'Συμπληρώστε όνομα έως 20 χαρακτήρες.';
         }
@@ -52,7 +66,7 @@ if ($isPost) {
         if ($errors) {
             $_SESSION['doctor_form'] = ['input' => $input, 'errors' => $errors];
             flash('error', 'Διορθώστε τα πεδία που επισημαίνονται στη φόρμα.');
-            redirect('doctors.php');
+            redirect($backUrl);
         }
     }
 
@@ -66,6 +80,22 @@ if ($isPost) {
             );
             $stmt->execute(array_values($input));
             flash('success', "Ο γιατρός με ΑΜ $am προστέθηκε.");
+        } elseif ($action === 'update') {
+            // Ο ΑΜ (πρωτεύον κλειδί) δεν αλλάζει, αλλάζουν τα υπόλοιπα στοιχεία
+            $stmt = $pdo->prepare(
+                'UPDATE Doctor
+                 SET FirstName = ?, LastName = ?, YearsOfService = ?, Salary = ?, ClinicName = ?, SpecialtyName = ?
+                 WHERE AM = ?'
+            );
+            $stmt->execute([
+                $input['first_name'], $input['last_name'], $input['years'], $input['salary'],
+                $input['clinic'], $input['specialty'], $am,
+            ]);
+            if ($stmt->rowCount() === 1) {
+                flash('success', "Τα στοιχεία του γιατρού με ΑΜ $am αποθηκεύτηκαν.");
+            } else {
+                flash('error', 'Ο γιατρός δεν βρέθηκε.');
+            }
         } elseif ($action === 'delete') {
             $stmt = $pdo->prepare('DELETE FROM Doctor WHERE AM = ?');
             $stmt->execute([$am]);
@@ -87,7 +117,12 @@ if ($isPost) {
         if ($action === 'delete' && $errorCode === 1451) {
             flash('error', 'Ο γιατρός δεν μπορεί να διαγραφεί επειδή έχει ραντεβού.');
         } else {
+            // Στην επεξεργασία μπορεί να απαντήσει και το έναυσμα ElegxosMisthou (1644)
             flash('error', db_error_message($ex));
+        }
+        if ($action === 'update') {
+            $_SESSION['doctor_form'] = ['input' => $input, 'errors' => []];
+            redirect($backUrl);
         }
     }
 
@@ -98,6 +133,33 @@ $form = $_SESSION['doctor_form'] ?? [];
 unset($_SESSION['doctor_form']);
 $old = $form['input'] ?? [];
 $errors = $form['errors'] ?? [];
+
+// Επεξεργασία: ?edit=10001 φορτώνει τον γιατρό στη φόρμα
+$editing = null;
+$editAM = $_GET['edit'] ?? '';
+if (is_string($editAM) && $editAM !== '') {
+    $stmt = $pdo->prepare(
+        'SELECT AM, FirstName, LastName, YearsOfService, Salary, ClinicName, SpecialtyName
+         FROM Doctor WHERE AM = ?'
+    );
+    $stmt->execute([(int) $editAM]);
+    $editing = $stmt->fetch() ?: null;
+    if ($editing === null) {
+        flash('error', 'Ο γιατρός δεν βρέθηκε.');
+        redirect('doctors.php');
+    }
+    if (!$old) {
+        $old = [
+            'am'         => (string) $editing['AM'],
+            'first_name' => $editing['FirstName'],
+            'last_name'  => $editing['LastName'],
+            'years'      => (string) $editing['YearsOfService'],
+            'salary'     => (string) $editing['Salary'],
+            'clinic'     => $editing['ClinicName'],
+            'specialty'  => $editing['SpecialtyName'],
+        ];
+    }
+}
 
 $doctors = $pdo->query(
     'SELECT d.AM, d.FirstName, d.LastName, d.YearsOfService, d.Salary,
@@ -113,13 +175,14 @@ require __DIR__ . '/includes/header.php';
 ?>
 
 <section class="card">
-    <h2>Νέος γιατρός</h2>
+    <h2><?= $editing ? 'Επεξεργασία γιατρού ' . e((string) $editing['AM']) : 'Νέος γιατρός' ?></h2>
     <form method="post" class="form-grid">
         <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-        <input type="hidden" name="action" value="insert">
+        <input type="hidden" name="action" value="<?= $editing ? 'update' : 'insert' ?>">
         <label>ΑΜ
-            <input type="number" name="am" min="10000" max="99999" step="1" required
-                   value="<?= e($old['am'] ?? '') ?>"<?= isset($errors['am']) ? ' aria-invalid="true" aria-describedby="doctor-am-error"' : '' ?>>
+            <!-- Κλειδωμένος πάντα: σε νέο γιατρό είναι ο επόμενος ελεύθερος, στην επεξεργασία δεν αλλάζει -->
+            <input type="number" name="am" readonly title="Ο ΑΜ δίνεται αυτόματα"
+                   value="<?= e($editing ? (string) $editing['AM'] : next_doctor_am($pdo)) ?>"<?= isset($errors['am']) ? ' aria-invalid="true" aria-describedby="doctor-am-error"' : '' ?>>
             <?php if (isset($errors['am'])): ?>
                 <small id="doctor-am-error"><?= e($errors['am']) ?></small>
             <?php endif; ?>
@@ -174,7 +237,12 @@ require __DIR__ . '/includes/header.php';
                 <small id="doctor-specialty-error"><?= e($errors['specialty']) ?></small>
             <?php endif; ?>
         </label>
-        <button type="submit" class="btn">Προσθήκη</button>
+        <div class="form-actions">
+            <button type="submit" class="btn"><?= $editing ? 'Αποθήκευση' : 'Προσθήκη' ?></button>
+            <?php if ($editing): ?>
+                <a class="btn btn-secondary" href="doctors.php">Ακύρωση</a>
+            <?php endif; ?>
+        </div>
     </form>
 </section>
 
@@ -210,12 +278,15 @@ require __DIR__ . '/includes/header.php';
                             <td><?= e($doctor['SpecialtyName']) ?></td>
                             <td><?= e($doctor['Category']) ?></td>
                             <td>
-                                <form method="post" class="delete-form">
-                                    <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-                                    <input type="hidden" name="action" value="delete">
-                                    <input type="hidden" name="am" value="<?= e($doctor['AM']) ?>">
-                                    <button type="submit" class="btn btn-danger">Διαγραφή</button>
-                                </form>
+                                <div class="row-actions">
+                                    <a class="btn btn-secondary" href="doctors.php?edit=<?= e($doctor['AM']) ?>">Επεξεργασία</a>
+                                    <form method="post" class="delete-form">
+                                        <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="am" value="<?= e($doctor['AM']) ?>">
+                                        <button type="submit" class="btn btn-danger">Διαγραφή</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>

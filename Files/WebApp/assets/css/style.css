@@ -1,13 +1,93 @@
+/* =====================================================================
+   Χρώματα (παλέτα teal): ορίζονται εδώ, μία φορά
+     #F7FFFD  φόντο σελίδας
+     #D9F5EF  δευτερεύοντα στοιχεία (hover, κεφαλίδες πινάκων, καρτέλες)
+     #A7E3D4  γραμμές, τελείες μενού, γραφήματα
+     #5BB9A6  κύριο χρώμα (γραφήματα, σκούρο θέμα)
+     #2F5D57  σκούρο teal (hover, γραφήματα)
+   Τα κουμπιά παίρνουν ένα λίγο πιο σκούρο #5BB9A6 (#2F7D70), ώστε το λευκό
+   κείμενο πάνω τους να διαβάζεται (αντίθεση 4.9:1).
+   ===================================================================== */
+:root {
+    color-scheme: light;
+    --text:      #1b3833;
+    --accent:    #2F7D70;
+    --accent-dk: #2F5D57;          /* πιο σκούρο, για hover */
+    --soft:      #D9F5EF;
+    --bg:        #F7FFFD;
+    --surface:   #FFFFFF;          /* μενού και κάρτες */
+    --on-accent: #FFFFFF;          /* κείμενο πάνω στο κύριο χρώμα */
+    --dot:       #A7E3D4;          /* τελείες του μενού */
+    --focus:     rgb(91 185 166 / .3);
+    --border:    #cdebe3;
+    --muted:     #557169;
+
+    --danger:     #d64550;
+    --danger-dk:  #b8323d;
+    --success-bg: #e8f7ef;
+    --success:    #1c6b43;
+    --error-bg:   #fdecee;
+    --error:      #a1242f;
+    --success-border: #b9e6cd;
+    --error-border:   #f5c2c7;
+}
+
+/* Σκούρο θέμα: ενεργοποιείται από τον διακόπτη (data-theme="dark" στο <html>).
+   Αλλάζουν μόνο οι μεταβλητές, ο υπόλοιπος κώδικας CSS μένει ίδιος. */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --text:      #e3f6f1;
+    --accent:    #5BB9A6;          /* στο σκούρο φόντο το #5BB9A6 φαίνεται καλά */
+    --accent-dk: #A7E3D4;
+    --soft:      #15302b;
+    --bg:        #08110f;
+    --surface:   #0f1b19;
+    --on-accent: #08201b;          /* σκούρο κείμενο πάνω στο φωτεινό teal */
+    --dot:       #2a4a43;
+    --focus:     rgb(91 185 166 / .35);
+    --border:    #1d332e;
+    --muted:     #8fb3aa;
+
+    --danger:     #e0525d;
+    --success-bg: #0f2a1d;
+    --success:    #6ee7a0;
+    --error-bg:   #2e1217;
+    --error:      #fb8a94;
+    --success-border: #1f5a3f;
+    --error-border:   #6b2330;
+}
+
+/* Γραμματοσειρά Inter (η ίδια με το Filament), με ελληνικούς χαρακτήρες.
+   Αποθηκευμένη στο assets/fonts, ώστε να δουλεύει και χωρίς ίντερνετ (άδεια SIL OFL).
+   Ένα "variable" αρχείο καλύπτει όλα τα πάχη 100-900. */
+@font-face {
+    font-family: "Inter";
+    src: url("../fonts/InterVariable.woff2") format("woff2");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
 * {
     box-sizing: border-box;
 }
 
 body {
     margin: 0;
-    background: #f3f6fa;
-    color: #172738;
-    font-family: system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Inter", system-ui, sans-serif;
+    font-feature-settings: "cv11", "ss01";   /* πιο καθαρά 1, l, a στους κωδικούς και αριθμούς */
+    -webkit-font-smoothing: antialiased;
     line-height: 1.5;
+}
+
+a {
+    color: var(--accent);
+}
+
+a:hover {
+    color: var(--accent-dk);
 }
 
 .container {
@@ -15,47 +95,567 @@ body {
     margin-inline: auto;
 }
 
-.site-header {
-    background: #17364d;
-    padding-block: .75rem;
+/* ---------- Διάταξη: πλευρικό μενού αριστερά, περιεχόμενο δεξιά ---------- */
+body {
+    display: grid;
+    grid-template-columns: 17rem minmax(0, 1fr);
+    min-height: 100vh;
 }
 
-.site-header nav {
+.sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 1.25rem 1rem;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    color: var(--text);
+    display: flex;                /* το μενού γεμίζει το ύψος, η Βάση γνώσεων μένει κάτω */
+    flex-direction: column;
+}
+
+.content {
+    min-width: 0;
+    width: min(100% - 3rem, 72rem);
+    margin: 0 auto;
+    padding-block: 1.5rem;
+}
+
+/* ---------- Μπάρες κύλισης στα χρώματα της σελίδας ---------- */
+html {
+    scrollbar-color: var(--dot) var(--bg);
+}
+
+.sidebar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--dot) transparent;
+}
+
+.table-wrap {
+    scrollbar-width: thin;
+    scrollbar-color: var(--dot) transparent;
+}
+
+/* ---------- Τίτλος σελίδας και διακόπτης θέματος πάνω δεξιά ---------- */
+.page-header {
     display: flex;
-    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-block: .67em;
+}
+
+.page-header h1 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: var(--text);
+}
+
+.theme-switch {
+    position: relative;
+    flex: none;
+    width: 3.75rem;
+    height: 2rem;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--soft);
+    cursor: pointer;
+}
+
+.theme-switch:hover {
+    border-color: var(--accent);
+}
+
+.theme-switch:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+}
+
+/* Ο κύκλος γλιστράει δεξιά στο σκούρο θέμα, με μικρό "ελατήριο" και περιστροφή */
+.theme-switch-knob {
+    position: absolute;
+    top: 50%;
+    left: .2rem;
+    display: grid;
+    place-items: center;
+    width: 1.55rem;
+    height: 1.55rem;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--on-accent);
+    transform: translateY(-50%) rotate(0);
+    transition: left .45s cubic-bezier(.34, 1.56, .64, 1),
+                transform .45s cubic-bezier(.34, 1.56, .64, 1),
+                width .2s ease;
+}
+
+.theme-switch[aria-checked="true"] .theme-switch-knob {
+    left: calc(100% - 1.75rem);
+    transform: translateY(-50%) rotate(360deg);
+}
+
+/* Στο πάτημα ο κύκλος "τεντώνει" λίγο */
+.theme-switch:active .theme-switch-knob {
+    width: 1.85rem;
+}
+
+.theme-switch[aria-checked="true"]:active .theme-switch-knob {
+    left: calc(100% - 2.05rem);
+}
+
+.theme-switch .nav-icon {
+    width: 1rem;
+    height: 1rem;
+}
+
+/* Ήλιος και φεγγάρι στην ίδια θέση: το ένα σβήνει γυρίζοντας, το άλλο εμφανίζεται */
+.theme-switch .icon-sun,
+.theme-switch .icon-moon {
+    grid-area: 1 / 1;
+    transition: opacity .3s ease, transform .45s cubic-bezier(.34, 1.56, .64, 1);
+}
+
+.theme-switch .icon-moon,
+:root[data-theme="dark"] .theme-switch .icon-sun {
+    opacity: 0;
+    transform: rotate(-90deg) scale(.4);
+}
+
+:root[data-theme="dark"] .theme-switch .icon-moon {
+    opacity: 1;
+    transform: none;
+}
+
+/* Ο ήλιος γυρίζει αργά στο hover */
+.theme-switch:hover .icon-sun {
+    transform: rotate(45deg);
+}
+
+:root[data-theme="dark"] .theme-switch:hover .icon-moon {
+    transform: rotate(-20deg);
+}
+
+/* Αλλαγή θέματος σε όλη τη σελίδα: κύκλος που απλώνεται από τον διακόπτη (nav.js) */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+/* Για browsers χωρίς View Transitions: τα χρώματα αλλάζουν απαλά */
+.theme-fade,
+.theme-fade *:not(.theme-switch, .theme-switch *),
+.theme-fade *:not(.theme-switch, .theme-switch *)::before,
+.theme-fade *:not(.theme-switch, .theme-switch *)::after {
+    transition: background-color .4s ease, color .4s ease, border-color .4s ease, fill .4s ease, stroke .4s ease !important;
+}
+
+.sidebar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: .5rem;
+    margin-bottom: 1.5rem;
 }
 
-.site-header a {
-    color: white;
+.sidebar-toggle {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.sidebar-toggle:hover {
+    background: var(--soft);
+    color: var(--accent);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    min-width: 0;
+    padding: .25rem .5rem;
+    color: var(--text);
+    font-size: 1.25rem;
+    font-weight: 700;
     text-decoration: none;
-    padding: .45rem .8rem;
-    border-radius: .4rem;
 }
 
-.site-header a:hover,
-.site-header a[aria-current="page"] {
-    background: #315872;
+/* Λογότυπο σε λευκό πλακίδιο: το σκούρο μπλε της καρδιάς φαίνεται και στο σκούρο θέμα */
+.brand-logo {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: .7rem;
+    background: #FFFFFF;
+    border: 1px solid var(--border);
 }
 
-.site-header a[aria-current="page"] {
-    text-decoration: underline;
-    text-underline-offset: .2em;
+.brand-logo img {
+    display: block;
+    width: 2.1rem;
+    height: 2.1rem;
 }
 
+.sidebar nav {
+    display: grid;
+    gap: .35rem;
+}
+
+.sidebar a {
+    color: var(--text);
+    text-decoration: none;
+    border-radius: .75rem;
+}
+
+.nav-link {
+    padding: .6rem .9rem;
+    font-weight: 600;
+}
+
+/* Ομάδα: τίτλος και από κάτω οι σύνδεσμοι με κάθετη γραμμή και τελείες */
+.nav-group {
+    margin-top: .5rem;
+}
+
+.nav-group-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 0 .25rem;
+    padding: .4rem .9rem;
+    border-radius: .75rem;
+    color: var(--muted);
+    font-size: .8rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    list-style: none;          /* χωρίς το προεπιλεγμένο τρίγωνο */
+    cursor: pointer;
+    user-select: none;
+}
+
+.nav-group-title::-webkit-details-marker {
+    display: none;
+}
+
+/* Βελάκι: ^ όταν η ομάδα είναι ανοιχτή, v όταν είναι κλειστή */
+.nav-group-title::after {
+    content: "";
+    width: .45rem;
+    height: .45rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform .15s;
+}
+
+.nav-group[open] > .nav-group-title::after {
+    transform: rotate(-135deg);
+}
+
+.nav-group-title:hover {
+    background: var(--soft);
+    color: var(--accent);
+}
+
+/* "+ Νέος ..." κάτω από κάθε σελίδα: πιο μικρό και πιο μέσα */
+.sidebar .nav-add {
+    margin-left: 2.4rem;
+    padding-block: .3rem;
+    color: var(--muted);
+    font-size: .9rem;
+}
+
+.sidebar .nav-add::before {
+    width: 6px;
+    height: 6px;
+    left: -4px;
+}
+
+/* ---------- Εικονίδια μενού ---------- */
+.nav-link,
+.nav-group-title {
+    gap: .65rem;
+}
+
+.nav-link {
+    display: flex;
+    align-items: center;
+}
+
+.nav-icon {
+    flex: none;
+    width: 1.2rem;
+    height: 1.2rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.nav-group-title .nav-text {
+    flex: 1;
+}
+
+/* ---------- Κουμπί πάνω στο μενού (κλείσιμο) ---------- */
+.sidebar-buttons {
+    display: flex;
+    gap: .35rem;
+}
+
+/* Κλειστό μενού: μένουν μόνο τα εικονίδια (μόνο σε μεγάλες οθόνες,
+   στο κινητό το μενού είναι συρτάρι που ανοίγει με το ☰) */
+@media (min-width: 801px) {
+    body.sidebar-collapsed {
+        grid-template-columns: 4.5rem minmax(0, 1fr);
+    }
+
+    body.sidebar-collapsed .sidebar {
+        padding-inline: .6rem;
+        scrollbar-width: none;       /* χωρίς μπάρα κύλισης, ώστε τα εικονίδια να είναι στο κέντρο */
+    }
+
+    body.sidebar-collapsed .sidebar::-webkit-scrollbar {
+        display: none;
+    }
+
+    body.sidebar-collapsed .sidebar-top,
+    body.sidebar-collapsed .sidebar-buttons {
+        flex-direction: column;
+        align-items: center;
+    }
+
+    body.sidebar-collapsed .brand {
+        padding: 0;
+    }
+
+    body.sidebar-collapsed .brand-name,
+    body.sidebar-collapsed .nav-text,
+    body.sidebar-collapsed .nav-sublink,
+    body.sidebar-collapsed .nav-group-title::after {
+        display: none;
+    }
+
+    body.sidebar-collapsed .nav-link,
+    body.sidebar-collapsed .nav-group-title {
+        justify-content: center;
+        padding-inline: 0;
+    }
+
+    body.sidebar-collapsed .nav-group {
+        margin-top: 0;
+    }
+
+    /* Η ομάδα της τρέχουσας σελίδας φαίνεται και στο κλειστό μενού */
+    body.sidebar-collapsed .nav-group:has([aria-current="page"]) > .nav-group-title {
+        background: var(--accent);
+        color: var(--on-accent);
+    }
+}
+
+.sidebar .nav-sublink {
+    position: relative;
+    display: block;
+    margin-left: 1.4rem;
+    padding: .45rem .8rem .45rem 1.1rem;
+    border-left: 2px solid var(--border);
+    border-radius: 0 .75rem .75rem 0;
+}
+
+.nav-sublink::before {
+    content: "";
+    position: absolute;
+    left: -5px;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--dot);
+    transform: translateY(-50%);
+}
+
+.sidebar a:hover {
+    background: var(--soft);
+    color: var(--accent);
+}
+
+.sidebar a[aria-current="page"] {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.nav-sublink[aria-current="page"]::before {
+    background: var(--accent);
+}
+
+/* Κουμπί ☰ και σκίαση πίσω από το συρτάρι: μόνο στο κινητό */
+.menu-btn,
+.nav-backdrop {
+    display: none;
+}
+
+/* Μικρές οθόνες: το μενού γίνεται συρτάρι που μπαίνει από αριστερά */
+@media (max-width: 800px) {
+    body {
+        grid-template-columns: minmax(0, 1fr);   /* ένας πλατύς πίνακας δεν φαρδαίνει τη σελίδα */
+    }
+
+    .sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 50;
+        width: min(17rem, 85vw);
+        height: 100vh;
+        height: 100dvh;
+        transform: translateX(-100%);
+        transition: transform .25s ease, visibility .25s;
+        visibility: hidden;          /* εκτός οθόνης: ούτε Tab δεν πηγαίνει εκεί */
+    }
+
+    body.nav-open .sidebar {
+        transform: none;
+        visibility: visible;
+    }
+
+    /* Το κουμπί κλεισίματος του μενού δεν χρειάζεται εδώ */
+    .sidebar-toggle {
+        display: none;
+    }
+
+    .nav-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        display: block;
+        background: rgb(8 17 15 / .5);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .25s;
+    }
+
+    body.nav-open .nav-backdrop {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    body.nav-open {
+        overflow: hidden;            /* η σελίδα πίσω δεν κυλάει */
+    }
+
+    .menu-btn {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 2.5rem;
+        height: 2.5rem;
+        padding: 0;
+        border: 1px solid var(--border);
+        border-radius: .5rem;
+        background: var(--surface);
+        color: var(--text);
+        cursor: pointer;
+    }
+
+    .menu-btn .nav-icon {
+        width: 1.3rem;
+        height: 1.3rem;
+    }
+
+    .content {
+        width: calc(100% - 2rem);
+    }
+
+    .page-header h1 {
+        font-size: 1.5rem;
+    }
+}
+
+/* ---------- Κάρτες ---------- */
 .card {
+    position: relative;
+    overflow: hidden;
     min-width: 0;
     margin-bottom: 1rem;
     padding: clamp(1rem, 3vw, 1.5rem);
-    background: white;
-    border: 1px solid #d9e3eb;
-    border-radius: .65rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: .9rem;
+}
+
+/* Λεπτή γραμμή στο κάτω μέρος κάθε κάρτας, στο κύριο χρώμα */
+.card::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 3px;
+    background: var(--accent);
 }
 
 .card h2 {
     margin-top: 0;
 }
 
+/* ---------- Καρτέλες (tabs.js): Λίστα / Νέα εγγραφή ---------- */
+.tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    margin-bottom: 1rem;
+    padding: .35rem;
+    background: var(--soft);
+    border-radius: .9rem;
+}
+
+.tab {
+    padding: .55rem 1.1rem;
+    border: 0;
+    border-radius: .65rem;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+}
+
+.tab:hover {
+    background: var(--surface);
+    color: var(--accent);
+}
+
+.tab.active {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.tab:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.card[hidden] {
+    display: none;
+}
+
+/* ---------- Φόρμες ---------- */
 .form-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
@@ -66,6 +666,7 @@ body {
 .form-grid > label {
     display: grid;
     gap: .3rem;
+    font-weight: 500;
 }
 
 .form-grid > button {
@@ -74,111 +675,1488 @@ body {
 
 fieldset {
     min-width: 0;
-    border: 1px solid #a8bac8;
-    border-radius: .35rem;
+    border: 1px solid var(--border);
+    border-radius: .5rem;
 }
 
 input:not([type="radio"]):not([type="hidden"]),
-select {
+select,
+.form-grid textarea {
     max-width: 100%;
     min-width: 0;
-    padding: .5rem;
-    border: 1px solid #a8bac8;
-    border-radius: .35rem;
-    background: white;
+    padding: .55rem .7rem;
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    background-color: var(--bg);
     color: inherit;
     font: inherit;
 }
 
-.table-filter {
-    margin-block: .75rem;
+.form-grid textarea {
+    resize: vertical;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    outline: 3px solid var(--focus);
+    border-color: var(--accent);
+    background-color: var(--surface);
+}
+
+input[type="radio"] {
+    accent-color: var(--accent);
+}
+
+/* ---------- Πίνακες (ιδέες από το Filament) ---------- */
+
+/* Αναζήτηση: δεξιά, με εικονίδιο μεγεθυντικού φακού */
+/* ίδια εξειδίκευση με τον γενικό κανόνα των input, ώστε να μην χάνεται το εικονίδιο */
+input[type="search"].table-filter {
+    display: block;
+    width: min(100%, 20rem);
+    margin: .75rem 0 .75rem auto;
+    padding-left: 2.3rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa0c4' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: .75rem center;
+    background-size: 1rem;
 }
 
 .table-wrap {
     overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: .75rem 0.75rem 0 0;
 }
 
 .table {
     width: 100%;
     border-collapse: collapse;
+    font-size: .925rem;
 }
 
 .table th,
 .table td {
-    padding: .65rem;
-    border-bottom: 1px solid #d9e3eb;
+    padding: .75rem 1rem;
+    border-bottom: 1px solid var(--border);
     text-align: left;
+    white-space: nowrap;
 }
 
 .table th {
-    background: #e5eef5;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: .85rem;
+    font-weight: 600;
 }
 
-.table tbody tr:nth-child(even) {
-    background: #f3f6fa;
+.table tbody tr {
+    transition: background .1s;
 }
 
+.table tbody tr:hover {
+    background: var(--soft);
+}
+
+/* Ταξινόμηση: κλικ στην επικεφαλίδα, βελάκια ▲ / ▼ */
+.table th.sortable {
+    cursor: pointer;
+    user-select: none;
+}
+
+.table th.sortable:hover {
+    color: var(--text);
+}
+
+.table th.sortable::after {
+    content: "↕";
+    margin-left: .4rem;
+    opacity: .35;
+    font-size: .8em;
+}
+
+.table th[aria-sort="ascending"]::after {
+    content: "▲";
+    opacity: 1;
+    color: var(--accent);
+}
+
+.table th[aria-sort="descending"]::after {
+    content: "▼";
+    opacity: 1;
+    color: var(--accent);
+}
+
+.table th.col-actions {
+    text-align: right;
+}
+
+.table .row-actions {
+    justify-content: flex-end;
+    flex-wrap: nowrap;             /* τα δύο εικονίδια μένουν πάντα δίπλα-δίπλα */
+}
+
+/* Κενό αποτέλεσμα αναζήτησης */
+.table .table-empty td {
+    padding: 2.5rem 1rem;
+    color: var(--muted);
+    text-align: center;
+    white-space: normal;
+}
+
+/* Υποσέλιδο: πλήθος, γραμμές ανά σελίδα, σελίδες */
+.table-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .65rem 1rem;
+    border: 1px solid var(--border);
+    border-top: 0;
+    border-radius: 0 0 .75rem .75rem;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: .875rem;
+}
+
+.table-size {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.table-size select {
+    padding: .25rem .5rem;
+}
+
+.table-pager {
+    display: flex;
+    gap: .25rem;
+}
+
+.pager-pages {
+    display: flex;
+    gap: .25rem;
+}
+
+.pager-btn {
+    min-width: 2rem;
+    height: 2rem;
+    padding: 0 .5rem;
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.pager-btn:hover:not(:disabled) {
+    background: var(--soft);
+    color: var(--accent);
+}
+
+.pager-btn.active {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.pager-btn:disabled {
+    opacity: .4;
+    cursor: default;
+}
+
+/* Κουμπιά μέσα στον πίνακα: ελαφριοί σύνδεσμοι αντί για γεμάτα κουμπιά */
+.table .btn {
+    padding: .3rem .6rem;
+    background: transparent;
+    color: var(--accent);
+    font-size: .875rem;
+}
+
+.table .btn-danger {
+    color: var(--danger);
+}
+
+.table .btn:hover {
+    background: var(--soft);
+    filter: none;
+    transform: none;
+}
+
+.table .btn-danger:hover {
+    background: var(--error-bg);
+}
+
+/* Κουμπιά γραμμής ως εικονίδια: ✎ επεξεργασία, 🗑 διαγραφή.
+   Το κείμενο μένει μέσα (font-size: 0) για αναγνώστες οθόνης, και ως tooltip από το tables.js. */
+.table .row-actions .btn {
+    display: inline-grid;
+    place-items: center;
+    width: 2.1rem;
+    height: 2.1rem;
+    padding: 0;
+    font-size: 0;
+}
+
+.table .row-actions .btn::before {
+    content: "";
+    width: 1.1rem;
+    height: 1.1rem;
+    background: currentColor;
+    -webkit-mask: var(--icon) center / contain no-repeat;
+    mask: var(--icon) center / contain no-repeat;
+}
+
+.table .row-actions .btn-secondary {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9'/%3E%3Cpath d='M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'/%3E%3C/svg%3E");
+}
+
+.table .row-actions .btn-danger {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6'/%3E%3C/svg%3E");
+}
+
+/* Ετικέτες (badges) για μικρές τιμές, π.χ. ομάδα αίματος, φύλο */
+.badge {
+    display: inline-block;
+    padding: .1rem .55rem;
+    border-radius: 999px;
+    background: var(--soft);
+    color: var(--accent);
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+.badge-danger {
+    background: var(--error-bg);
+    color: var(--error);
+}
+
+.badge-success {
+    background: var(--success-bg);
+    color: var(--success);
+}
+
+/* ---------- Κουμπιά ---------- */
 .btn {
     display: inline-block;
-    padding: .5rem .8rem;
+    padding: .55rem 1rem;
     border: 1px solid transparent;
-    border-radius: .4rem;
-    background: #155579;
-    color: white;
+    border-radius: .5rem;
+    background: var(--accent);
+    color: var(--on-accent);
     font: inherit;
+    font-weight: 600;
     text-decoration: none;
     cursor: pointer;
+    transition: filter .15s, transform .15s;
 }
 
 .btn-danger {
-    background: #a52b37;
+    background: var(--danger);
+}
+
+/* Δευτερεύον κουμπί (Επεξεργασία, Ακύρωση): χρώμα #D9F5EF της παλέτας */
+.btn-secondary {
+    background: var(--soft);
+    color: var(--accent);
+}
+
+.btn-secondary:hover {
+    color: var(--accent-dk);
+}
+
+/* Κουμπιά δίπλα-δίπλα: στη γραμμή του πίνακα και στο τέλος της φόρμας */
+.row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    align-items: center;
+}
+
+.row-actions form {
+    margin: 0;
+}
+
+.form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    grid-column: 1 / -1;          /* τα κουμπιά πιάνουν όλη τη γραμμή της φόρμας */
+}
+
+input[readonly] {
+    background: var(--soft);
+    color: var(--muted);
+    cursor: not-allowed;
 }
 
 .btn:hover {
-    filter: brightness(.88);
+    filter: brightness(1.08);
+    transform: translateY(-1px);
 }
 
+/* ---------- Μηνύματα ---------- */
 .flash-success,
 .flash-error {
     padding: .75rem 1rem;
-    border-radius: .4rem;
+    border-radius: .5rem;
+    border: 1px solid;
 }
 
 .flash-success {
-    background: #e3f5eb;
-    color: #185535;
+    background: var(--success-bg);
+    border-color: var(--success-border);
+    color: var(--success);
 }
 
 .flash-error {
-    background: #fde9eb;
-    color: #831f2b;
+    background: var(--error-bg);
+    border-color: var(--error-border);
+    color: var(--error);
 }
 
 .muted {
-    color: #526674;
+    color: var(--muted);
 }
 
-.site-header nav {
-    align-items: baseline;
+/* ---------- Εικονίδια στα κουμπιά των φορμών: + Προσθήκη, ✓ Αποθήκευση, ✕ Ακύρωση ---------- */
+.form-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
 }
 
-.nav-group summary {
+.form-actions .btn::before {
+    content: "";
+    flex: none;
+    width: 1.05rem;
+    height: 1.05rem;
+    background: currentColor;
+    -webkit-mask: var(--icon) center / contain no-repeat;
+    mask: var(--icon) center / contain no-repeat;
+}
+
+/* Νέα εγγραφή (action=insert): + */
+.form-actions .btn {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
+}
+
+/* Επεξεργασία (action=update): ✓ */
+form:has(input[name="action"][value="update"]) .form-actions .btn:not(.btn-secondary) {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E");
+}
+
+/* Ακύρωση: ✕ */
+.form-actions .btn-secondary {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
+}
+
+/* ---------- Γραμμή εργαλείων πίνακα: αναζήτηση + κουμπί φίλτρων ---------- */
+.table-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .5rem;
+    margin: .75rem 0;
+}
+
+.table-toolbar input[type="search"].table-filter {
+    margin: 0;
+}
+
+.filter-menu {
+    position: relative;
+}
+
+.filter-btn {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    background: var(--surface);
+    color: var(--muted);
+    list-style: none;
     cursor: pointer;
-    color: white;
-    padding: .45rem .8rem;
 }
 
-.nav-group a {
-    display: inline-block;
+.filter-btn::-webkit-details-marker {
+    display: none;
+}
+
+.filter-btn:hover,
+.filter-menu[open] > .filter-btn {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.filter-btn:focus-visible {
+    outline: 3px solid var(--focus);
+}
+
+/* Αριθμός ενεργών φίλτρων πάνω δεξιά στο κουμπί */
+.filter-count {
+    position: absolute;
+    top: -.45rem;
+    right: -.45rem;
+    display: grid;
+    place-items: center;
+    min-width: 1.15rem;
+    height: 1.15rem;
+    padding: 0 .25rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: .7rem;
+    font-weight: 700;
+}
+
+.filter-panel {
+    position: absolute;
+    top: calc(100% + .4rem);
+    right: 0;
+    z-index: 20;
+    width: min(18rem, 80vw);
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: .75rem;
+    background: var(--surface);
+}
+
+.filter-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: .75rem;
+}
+
+.filter-panel-head a {
+    color: var(--danger);
+    font-size: .875rem;
+    text-decoration: none;
+}
+
+.filter-panel label {
+    display: grid;
+    gap: .3rem;
+    font-size: .875rem;
+    font-weight: 500;
+}
+
+/* ---------- Αρχική: κάρτες με αριθμούς (Filament "stats overview") ---------- */
+:root {
+    --chart-1: #5BB9A6;
+    --chart-2: #2F5D57;
+    --chart-3: #A7E3D4;
+    --chart-4: #f2a541;
+    --chart-5: #d64550;
+    --chart-6: #5b8def;
+    --chart-7: #8a6fd1;
+    --chart-8: #c4ddd6;
+}
+
+:root[data-theme="dark"] {
+    --chart-1: #5BB9A6;
+    --chart-2: #A7E3D4;
+    --chart-3: #2F7D70;
+    --chart-4: #f5b75e;
+    --chart-5: #e0525d;
+    --chart-6: #7aa7f5;
+    --chart-7: #a58ce6;
+    --chart-8: #34524b;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.stat {
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+    margin-bottom: 0;
+    padding-bottom: 0;
+    color: var(--text);
+    text-decoration: none;
+    transition: border-color .15s;
+}
+
+.stat:hover {
+    border-color: var(--accent);
+    color: var(--text);
+}
+
+.stat-label {
+    color: var(--muted);
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.stat-value {
+    font-size: 1.9rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.stat-desc {
+    color: var(--success);
+    font-size: .85rem;
+}
+
+.stat-desc-accent {
+    color: var(--accent);
+}
+
+/* Το μικρό γράφημα κολλάει στο κάτω μέρος της κάρτας */
+.chart-spark {
+    margin: .75rem calc(-1 * clamp(1rem, 3vw, 1.5rem)) 0;
+}
+
+/* ---------- Αρχική: κάρτες με γραφήματα (Filament "chart widgets") ---------- */
+.chart-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.chart-card {
+    margin-bottom: 0;
+}
+
+.chart-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-bottom: 1rem;
+}
+
+.chart-head h2 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.chart-range {
+    width: auto;
+    padding: .35rem .6rem;
+    font-size: .85rem;
+}
+
+.chart {
+    position: relative;
+    min-width: 0;
+}
+
+.chart-svg {
+    display: block;
+    overflow: visible;
+}
+
+.chart-grid-line {
+    stroke: var(--border);
+    stroke-dasharray: 3 4;
+}
+
+.chart-axis {
+    fill: var(--muted);
+    font-size: 11px;
+}
+
+.chart-line {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.chart-area {
+    fill: none;   /* μόνο η γραμμή, χωρίς σκίαση από κάτω */
+}
+
+.chart-guide {
+    stroke: var(--muted);
+    stroke-dasharray: 3 3;
+}
+
+.chart-dot {
+    fill: var(--surface);
+    stroke: var(--accent);
+    stroke-width: 2.5;
+}
+
+.chart-bar {
+    fill: var(--accent);
+    opacity: .85;
+    transition: opacity .1s;
+}
+
+.chart-bar.is-active {
+    opacity: 1;
+    fill: var(--accent-dk);
+}
+
+.chart-spark .chart-bar {
+    opacity: .35;
+}
+
+.chart-spark .chart-bar.is-active {
+    opacity: .8;
+}
+
+/* Ντόνατ: γράφημα αριστερά, υπόμνημα δεξιά */
+.chart-doughnut {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+}
+
+.chart-donut-svg {
+    width: min(100%, 13rem);
+    height: auto;
+}
+
+.chart-donut-track {
+    fill: none;
+    stroke: var(--soft);
+    stroke-width: 26;
+}
+
+.chart-donut-seg {
+    fill: none;
+    stroke-width: 26;
+    transition: stroke-width .15s;
+    cursor: pointer;
+}
+
+.chart-donut-seg.is-active {
+    stroke-width: 32;
+}
+
+.chart-donut-total {
+    fill: var(--text);
+    font-size: 28px;
+    font-weight: 700;
+}
+
+.chart-legend {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: .4rem 1.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: .875rem;
+}
+
+.chart-legend li {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+}
+
+.chart-legend strong {
+    margin-left: auto;
+    padding-left: .5rem;
+}
+
+.chart-swatch {
+    width: .7rem;
+    height: .7rem;
+    border-radius: .2rem;
+    background: var(--swatch);
+}
+
+.chart-c1 { --swatch: var(--chart-1); stroke: var(--chart-1); }
+.chart-c2 { --swatch: var(--chart-2); stroke: var(--chart-2); }
+.chart-c3 { --swatch: var(--chart-3); stroke: var(--chart-3); }
+.chart-c4 { --swatch: var(--chart-4); stroke: var(--chart-4); }
+.chart-c5 { --swatch: var(--chart-5); stroke: var(--chart-5); }
+.chart-c6 { --swatch: var(--chart-6); stroke: var(--chart-6); }
+.chart-c7 { --swatch: var(--chart-7); stroke: var(--chart-7); }
+.chart-c8 { --swatch: var(--chart-8); stroke: var(--chart-8); }
+
+/* Tooltip πάνω από το σημείο */
+.chart-tooltip {
+    position: absolute;
+    z-index: 5;
+    display: grid;
+    gap: .1rem;
+    padding: .4rem .65rem;
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    background: var(--surface);
+    color: var(--text);
+    font-size: .8rem;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translate(-50%, calc(-100% - 10px));
+}
+
+.chart-tooltip[hidden] {
+    display: none;
+}
+
+.chart-tooltip-label {
+    color: var(--muted);
+}
+
+/* ---------- Καρτέλες αριστερά, κουμπί "Νέος ..." δεξιά (όπως στο Filament) ---------- */
+.tabs-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: 1rem;
+}
+
+.tabs-row .tabs {
+    margin-bottom: 0;
+}
+
+.btn-create {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    margin-left: auto;
+    padding: .6rem 1.1rem;
+}
+
+.btn-create::before {
+    content: "";
+    flex: none;
+    width: 1.05rem;
+    height: 1.05rem;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+a.btn-create:hover {
+    color: var(--on-accent);
+}
+
+/* Όταν η φόρμα δημιουργίας είναι ανοιχτή, το κουμπί φαίνεται "πατημένο" */
+.btn-create.active {
+    background: var(--accent-dk);
+}
+
+/* ---------- Μηνύματα: κουμπί κλεισίματος και εξαφάνιση ---------- */
+.flash-success,
+.flash-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    transition: opacity .4s, transform .4s;
+}
+
+.flash-hide {
+    opacity: 0;
+    transform: translateY(-.5rem);
+}
+
+.flash-close {
+    flex: none;
+    padding: .1rem .4rem;
+    border: 0;
+    border-radius: .35rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    opacity: .7;
+    cursor: pointer;
+}
+
+.flash-close:hover {
+    opacity: 1;
+    background: rgb(127 127 127 / .15);
+}
+
+/* ---------- Περιγραφή (textarea): σε δική της γραμμή κάτω από τα άλλα πεδία, μεγάλη, σταθερό μέγεθος ---------- */
+.form-grid > label:has(textarea) {
+    grid-column: 1 / -1;
 }
 
 .form-grid textarea {
-    max-width: 100%;
-    min-width: 0;
-    padding: .5rem;
-    border: 1px solid #a8bac8;
+    width: 100%;
+    min-height: 9rem;
+    resize: none;
+}
+
+/* ---------- Παράθυρο επιβεβαίωσης διαγραφής (<dialog>) ---------- */
+.confirm-dialog {
+    width: min(26rem, calc(100% - 2rem));
+    padding: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    background: var(--surface);
+    color: var(--text);
+    text-align: center;
+}
+
+.confirm-dialog::backdrop {
+    background: rgb(8 17 15 / .55);
+}
+
+.confirm-dialog[open] {
+    animation: confirm-in .15s ease-out;
+}
+
+@keyframes confirm-in {
+    from { opacity: 0; transform: scale(.96); }
+}
+
+.confirm-icon {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    margin: 0 auto .75rem;
+    border-radius: 50%;
+    background: var(--error-bg);
+    color: var(--danger);
+}
+
+.confirm-icon::before {
+    content: "";
+    width: 1.4rem;
+    height: 1.4rem;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.confirm-dialog h2 {
+    margin: 0 0 .4rem;
+    font-size: 1.15rem;
+}
+
+.confirm-text {
+    margin: 0 0 1.25rem;
+    color: var(--muted);
+}
+
+.confirm-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .6rem;
+}
+
+/* Φίλτρο με checkbox (π.χ. Μόνο χαμηλό απόθεμα) */
+.filter-panel .filter-check {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.filter-check input {
+    accent-color: var(--accent);
+}
+
+.filter-panel .filter-check input[type="checkbox"] {
+    width: 1rem;
+    height: 1rem;
+    padding: 0;
+}
+
+/* =====================================================================
+   Κινήσεις στο hover (οι κινήσεις κατά το scroll είναι στο animations.js)
+   ===================================================================== */
+:root {
+    --lift-shadow: 0 10px 24px -12px rgb(47 93 87 / .35);
+}
+
+:root[data-theme="dark"] {
+    --lift-shadow: 0 10px 28px -12px rgb(0 0 0 / .8);
+}
+
+/* Οι στήλες των γραφημάτων "ψηλώνουν" από τη βάση τους (charts.js) */
+.chart-bar {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+}
+
+/* Κάρτες της αρχικής: σηκώνονται λίγο με σκιά */
+.stat,
+.chart-card {
+    transition: transform .25s cubic-bezier(.22, .9, .3, 1), box-shadow .25s, border-color .2s;
+}
+
+.stat:hover,
+.chart-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--lift-shadow);
+}
+
+/* Η γραμμή στο κάτω μέρος της κάρτας γίνεται πιο έντονη */
+.card::after {
+    transition: height .2s;
+}
+
+.stat:hover::after,
+.chart-card:hover::after {
+    height: 5px;
+}
+
+/* Κουμπιά: σκιά στο hover, "πάτημα" στο κλικ */
+.btn {
+    transition: filter .15s, transform .15s, box-shadow .2s;
+}
+
+.btn:hover {
+    box-shadow: var(--lift-shadow);
+}
+
+.btn:active {
+    transform: translateY(0) scale(.97);
+    box-shadow: none;
+}
+
+/* Το + του κουμπιού "Νέος ..." γυρίζει */
+.btn-create::before {
+    transition: transform .3s cubic-bezier(.22, .9, .3, 1);
+}
+
+.btn-create:hover::before {
+    transform: rotate(90deg);
+}
+
+/* Μενού: το εικονίδιο και ο σύνδεσμος μετακινούνται λίγο δεξιά */
+.sidebar .nav-icon {
+    transition: transform .2s;
+}
+
+.sidebar a:hover .nav-icon,
+.nav-group-title:hover .nav-icon {
+    transform: translateX(2px) scale(1.08);
+}
+
+.sidebar .nav-sublink {
+    transition: background .15s, color .15s, padding-left .2s;
+}
+
+.sidebar .nav-sublink:not([aria-current="page"]):hover {
+    padding-left: 1.6rem;
+}
+
+/* Πίνακες: γραμμή στο χρώμα της παλέτας αριστερά της γραμμής που δείχνει το ποντίκι */
+.table tbody tr {
+    transition: background .15s, box-shadow .15s;
+}
+
+.table tbody tr:hover {
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* Εικονίδια επεξεργασίας / διαγραφής: μεγαλώνουν, ο κάδος "κουνιέται" */
+.table .row-actions .btn::before {
+    transition: transform .2s;
+}
+
+.table .row-actions .btn-secondary:hover::before {
+    transform: scale(1.15) rotate(-8deg);
+}
+
+.table .row-actions .btn-danger:hover::before {
+    animation: wiggle .4s ease-in-out;
+}
+
+@keyframes wiggle {
+    0%, 100% { transform: rotate(0); }
+    25%      { transform: rotate(-12deg) scale(1.1); }
+    75%      { transform: rotate(12deg) scale(1.1); }
+}
+
+/* Λιγότερη κίνηση, αν το ζητάει το σύστημα */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+    }
+
+    .stat:hover,
+    .chart-card:hover {
+        transform: none;
+    }
+}
+
+/* ---------- Κάτω μέρος του μενού: έκδοση εφαρμογής ---------- */
+.sidebar-bottom {
+    margin-top: auto;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    text-align: center;
+}
+
+.sidebar > nav {
+    margin-bottom: 1rem;
+}
+
+.app-version {
+    display: inline-block;
+    padding: .2rem .65rem;
+    border-radius: 999px;
+    background: var(--soft);
+    color: var(--muted);
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .02em;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 801px) {
+    body.sidebar-collapsed .app-version {
+        padding-inline: .4rem;
+        font-size: .65rem;
+    }
+}
+
+/* =====================================================================
+   Βάση γνώσεων (knowledge_base.php)
+   ===================================================================== */
+
+/* ---------- Αναζήτηση ---------- */
+.kb-hero {
+    margin-bottom: 1.5rem;
+    padding: clamp(1.5rem, 4vw, 2.75rem) clamp(1rem, 4vw, 2rem);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    background: var(--soft);
+    text-align: center;
+}
+
+.kb-hero h2 {
+    margin: 0 0 .35rem;
+    font-size: clamp(1.4rem, 3vw, 1.9rem);
+    letter-spacing: -.01em;
+}
+
+.kb-hero > p {
+    margin: 0;
+    color: var(--muted);
+}
+
+.kb-search-wrap {
+    position: relative;
+    max-width: 38rem;
+    margin: 1.25rem auto 0;
+}
+
+input[type="search"].kb-search {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: .9rem 3rem .9rem 3rem;
+    border-radius: .8rem;
+    background-color: var(--surface);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235BB9A6' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 1rem center;
+    background-size: 1.2rem;
+    font-size: 1.05rem;
+    box-shadow: 0 8px 24px -16px rgb(47 93 87 / .45);
+}
+
+.kb-shortcut {
+    position: absolute;
+    top: 50%;
+    right: .9rem;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+kbd {
+    display: inline-block;
+    min-width: 1.5rem;
+    padding: .05rem .4rem;
+    border: 1px solid var(--border);
+    border-bottom-width: 2px;
     border-radius: .35rem;
-    color: inherit;
+    background: var(--surface);
+    color: var(--muted);
+    font: 600 .8rem/1.4 inherit;
+    text-align: center;
+}
+
+.kb-result {
+    min-height: 1.5em;
+    margin: .75rem 0 0;
+    color: var(--accent);
+    font-weight: 600;
+}
+
+/* ---------- Κάρτες θεμάτων ---------- */
+.kb-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.kb-tile {
+    display: flex;
+    flex-direction: column;
+    gap: .3rem;
+    padding: 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: .9rem;
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+    transition: transform .25s cubic-bezier(.22, .9, .3, 1), box-shadow .25s, border-color .2s;
+}
+
+.kb-tile:hover {
+    border-color: var(--accent);
+    color: var(--text);
+    transform: translateY(-3px);
+    box-shadow: var(--lift-shadow);
+}
+
+.kb-tile .kb-icon {
+    margin-bottom: .4rem;
+    transition: background .2s, color .2s;
+}
+
+.kb-tile:hover .kb-icon {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.kb-tile-title {
+    font-weight: 700;
+}
+
+.kb-tile-desc {
+    flex: 1;
+    color: var(--muted);
+    font-size: .875rem;
+}
+
+.kb-tile-count {
+    margin-top: .4rem;
+    color: var(--accent);
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+/* ---------- Γρήγορη εκκίνηση ---------- */
+.kb-start h2 {
+    margin-bottom: .25rem;
+}
+
+.kb-start-lead {
+    margin: 0 0 1.25rem;
+    color: var(--muted);
+}
+
+.kb-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: .75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: none;
+}
+
+.kb-steps a {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+    height: 100%;
+    padding: 1rem;
+    border-radius: .75rem;
+    background: var(--soft);
+    color: var(--text);
+    text-decoration: none;
+    transition: background .2s, transform .2s;
+}
+
+.kb-steps a:hover {
+    color: var(--text);
+    transform: translateY(-2px);
+}
+
+.kb-steps a span:last-child {
+    color: var(--muted);
+    font-size: .85rem;
+}
+
+.kb-step-num {
+    display: grid;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    margin-bottom: .35rem;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 700;
+    font-size: .9rem;
+}
+
+/* Βελάκι ανάμεσα στα βήματα (σε μεγάλες οθόνες) */
+@media (min-width: 1100px) {
+    .kb-steps li:not(:last-child) a::after {
+        content: "→";
+        position: absolute;
+        top: 1.45rem;
+        right: -.6rem;
+        color: var(--accent);
+        font-weight: 700;
+        z-index: 1;
+    }
+}
+
+/* Όσο γίνεται αναζήτηση φαίνονται μόνο τα αποτελέσματα */
+.kb-searching .kb-overview {
+    display: none;
+}
+
+/* ---------- Περιεχόμενα + ερωτήσεις ---------- */
+.kb-layout {
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.kb-toc {
+    position: sticky;
+    top: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+}
+
+.kb-toc-title {
+    margin-bottom: .4rem;
+    padding-left: .8rem;
+    color: var(--muted);
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.kb-toc a {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .5rem;
+    padding: .45rem .8rem;
+    border-left: 2px solid var(--border);
+    color: var(--muted);
+    font-size: .9rem;
+    text-decoration: none;
+    transition: color .15s, border-color .15s, background .15s;
+}
+
+.kb-toc a:hover {
+    color: var(--accent);
+}
+
+.kb-toc a.is-active {
+    border-left-color: var(--accent);
+    background: var(--soft);
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.kb-toc a.is-empty {
+    opacity: .45;
+}
+
+.kb-toc-count {
+    min-width: 1.4rem;
+    padding: 0 .35rem;
+    border-radius: 999px;
+    background: var(--soft);
+    font-size: .75rem;
+    text-align: center;
+}
+
+.kb-toc-actions {
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+    margin-top: 1rem;
+}
+
+.kb-toc-actions .btn {
+    font-size: .8rem;
+    padding: .4rem .7rem;
+}
+
+@media (max-width: 1000px) {
+    .kb-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .kb-toc {
+        display: none;
+    }
+}
+
+.kb-topic {
+    scroll-margin-top: 1rem;
+}
+
+.kb-topic h2 {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    margin-bottom: .5rem;
+    font-size: 1.2rem;
+}
+
+.kb-icon {
+    flex: none;
+    width: 2.3rem;
+    height: 2.3rem;
+    padding: .5rem;
+    border-radius: .65rem;
+    background: var(--soft);
+    color: var(--accent);
+}
+
+.kb-empty {
+    padding: 2.5rem 1rem;
+    color: var(--muted);
+    text-align: center;
+}
+
+.kb-suggest {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
     font: inherit;
-    resize: vertical;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+/* ---------- Ερώτηση / απάντηση ---------- */
+.kb-item {
+    border-top: 1px solid var(--border);
+}
+
+.kb-item summary {
+    position: relative;
+    padding: .85rem 2.5rem .85rem 0;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+    transition: color .15s;
+}
+
+.kb-item summary::-webkit-details-marker {
+    display: none;
+}
+
+.kb-item summary:hover,
+.kb-item[open] summary {
+    color: var(--accent);
+}
+
+/* Κύκλος με + που γίνεται × όταν ανοίγει η απάντηση */
+.kb-item summary::after {
+    content: "+";
+    position: absolute;
+    top: 50%;
+    right: 0;
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    background: var(--soft);
+    color: var(--accent);
+    font-size: 1.15rem;
+    font-weight: 500;
+    line-height: 1;
+    transform: translateY(-50%);
+    transition: transform .3s cubic-bezier(.22, .9, .3, 1), background .2s, color .2s;
+}
+
+.kb-item[open] summary::after {
+    background: var(--accent);
+    color: var(--on-accent);
+    transform: translateY(-50%) rotate(135deg);
+}
+
+.kb-answer {
+    margin: 0 0 1rem;
+    padding: .25rem 0 .25rem 1rem;
+    border-left: 3px solid var(--dot);
+    color: var(--muted);
+    animation: kb-open .3s ease;
+}
+
+.kb-answer p,
+.kb-answer ul {
+    margin: 0 0 .5rem;
+}
+
+.kb-answer ul {
+    padding-left: 1.1rem;
+}
+
+.kb-answer strong,
+.kb-answer code {
+    color: var(--text);
+}
+
+.kb-answer code {
+    padding: .1rem .35rem;
+    border-radius: .35rem;
+    background: var(--soft);
+    font-size: .85em;
+}
+
+.kb-go {
+    display: inline-block;
+    margin-top: .15rem;
+    font-size: .875rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.kb-go:hover {
+    text-decoration: underline;
+}
+
+.kb-item mark {
+    padding: 0 .1rem;
+    border-radius: .2rem;
+    background: var(--dot);
+    color: var(--text);
+}
+
+@keyframes kb-open {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: none; }
+}
+
+.kb-result:empty {
+    display: none;
 }

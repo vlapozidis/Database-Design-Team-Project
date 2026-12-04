@@ -24,16 +24,32 @@ foreach ($pdo->query(
 }
 
 
+// Ένας φάκελος μαζί με τα στοιχεία του ασθενή του (για την επεξεργασία)
+function find_record(PDO $pdo, string $recordId): ?array
+{
+    $stmt = $pdo->prepare(
+        'SELECT m.RecordId, m.AMKA, m.CreationDate, m.BloodType,
+                p.Id AS PatientId, p.LastName, p.FirstName, p.DateOfBirth
+         FROM MedicalRecord m
+         JOIN Patient p ON p.Id = m.PatientId
+         WHERE m.RecordId = ?'
+    );
+    $stmt->execute([(int) $recordId]);
+    return $stmt->fetch() ?: null;
+}
+
+
 // ---------------------------------------------------------------------
-// 1. Χειρισμός POST (εισαγωγή ή διαγραφή) και redirect
+// 1. Χειρισμός POST (εισαγωγή, επεξεργασία ή διαγραφή) και redirect
 // ---------------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
     $action = post_string('action');
 
-    // ---------- Εισαγωγή ----------
-    if ($action === 'insert') {
+    // ---------- Εισαγωγή ή επεξεργασία (ίδια φόρμα, ίδιοι έλεγχοι) ----------
+    if ($action === 'insert' || $action === 'update') {
         $input = [
+            'record'  => post_string('record'),
             'patient' => post_string('patient'),
             'amka'    => post_string('amka'),
             'created' => post_string('created'),
@@ -41,9 +57,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ];
 
         $errors = [];
-        $patient = $withoutRecord[$input['patient']] ?? null;
-        if ($patient === null) {
-            $errors[] = 'Επιλέξτε ασθενή χωρίς φάκελο από τη λίστα.';
+        if ($action === 'update') {
+            // Στην επεξεργασία ο ασθενής δεν αλλάζει: παίρνουμε τον ασθενή του φακέλου
+            $record = find_record($pdo, $input['record']);
+            if ($record === null) {
+                flash('error', 'Ο φάκελος δεν βρέθηκε.');
+                redirect('medical_records.php');
+            }
+            $patient = $record;
+            $input['patient'] = $record['PatientId'];
+        } else {
+            $patient = $withoutRecord[$input['patient']] ?? null;
+            if ($patient === null) {
+                $errors[] = 'Επιλέξτε ασθενή χωρίς φάκελο από τη λίστα.';
+            }
         }
         if (!preg_match('/^\d{11}$/', $input['amka'])) {
             $errors[] = 'Ο ΑΜΚΑ πρέπει να έχει ακριβώς 11 ψηφία.';
@@ -60,9 +87,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'Επιλέξτε ομάδα αίματος.';
         }
 
+        $editUrl = 'medical_records.php?edit=' . urlencode($input['record']);
+
         if ($errors) {
             flash('error', implode(' ', $errors));
             $_SESSION['medical_records_input'] = $input;
+            if ($action === 'update') {
+                redirect($editUrl);
+            }
+        } elseif ($action === 'update') {
+            try {
+                $stmt = $pdo->prepare(
+                    'UPDATE MedicalRecord SET AMKA = ?, CreationDate = ?, BloodType = ?
+                     WHERE RecordId = ?'
+                );
+                $stmt->execute([$input['amka'], $input['created'], $input['blood'], (int) $input['record']]);
+                flash('success', 'Ο φάκελος #' . (int) $input['record'] . ' αποθηκεύτηκε.');
+            } catch (PDOException $ex) {
+                $_SESSION['medical_records_input'] = $input;
+                // 1062: ο νέος ΑΜΚΑ ανήκει ήδη σε άλλον φάκελο (UNIQUE)
+                flash('error', (int) ($ex->errorInfo[1] ?? 0) === 1062
+                    ? 'Ο ΑΜΚΑ ' . $input['amka'] . ' ανήκει ήδη σε άλλον φάκελο.'
+                    : db_error_message($ex));
+                redirect($editUrl);
+            }
         } else {
             try {
                 // Το RecordId δίνεται αυτόματα (AUTO_INCREMENT)
@@ -125,8 +173,29 @@ $records = $pdo->query(
      ORDER BY p.LastName, p.FirstName'
 )->fetchAll();
 
+// Επεξεργασία: ?edit=3 φορτώνει τον φάκελο 3 στη φόρμα
+$editing = null;
+$editId = $_GET['edit'] ?? '';
+if (is_string($editId) && $editId !== '') {
+    $editing = find_record($pdo, $editId);
+    if ($editing === null) {
+        flash('error', 'Ο φάκελος δεν βρέθηκε.');
+        redirect('medical_records.php');
+    }
+}
+
+// Τιμές της φόρμας: πρώτα ό,τι στάλθηκε πριν από σφάλμα, αλλιώς ο φάκελος που επεξεργαζόμαστε
 $old = $_SESSION['medical_records_input'] ?? [];
 unset($_SESSION['medical_records_input']);
+if (!$old && $editing !== null) {
+    $old = [
+        'record'  => (string) $editing['RecordId'],
+        'patient' => $editing['PatientId'],
+        'amka'    => $editing['AMKA'],
+        'created' => $editing['CreationDate'],
+        'blood'   => $editing['BloodType'],
+    ];
+}
 
 
 // ---------------------------------------------------------------------
@@ -138,28 +207,40 @@ require __DIR__ . '/includes/header.php';
 ?>
 
 <section class="card">
-    <h2>Νέος φάκελος</h2>
+    <h2><?= $editing ? 'Επεξεργασία φακέλου #' . (int) $editing['RecordId'] : 'Νέος φάκελος' ?></h2>
 
-    <?php if (!$withoutRecord): ?>
+    <?php if (!$withoutRecord && !$editing): ?>
+        <!-- Το κρυφό πεδίο κρατάει την καρτέλα "Νέος φάκελος" και όταν δεν υπάρχει φόρμα -->
+        <input type="hidden" name="action" value="insert">
         <p class="muted">
             Όλοι οι ασθενείς έχουν ήδη ιατρικό φάκελο.
-            Προσθέστε πρώτα νέο ασθενή στο <a href="patients.php">Μητρώο Ασθενών</a>.
+            Κάθε ασθενής έχει το πολύ έναν φάκελο, οπότε προσθέστε πρώτα νέο ασθενή.
         </p>
+        <a class="btn btn-create" href="patients.php#new">Νέος ασθενής</a>
     <?php else: ?>
         <form method="post" class="form-grid">
             <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-            <input type="hidden" name="action" value="insert">
+            <input type="hidden" name="action" value="<?= $editing ? 'update' : 'insert' ?>">
 
-            <label>Ασθενής (χωρίς φάκελο)
-                <select name="patient" required>
-                    <option value="">Επιλέξτε ασθενή</option>
-                    <?php foreach ($withoutRecord as $id => $p): ?>
-                        <option value="<?= e($id) ?>"<?= ($old['patient'] ?? '') === $id ? ' selected' : '' ?>>
-                            <?= e($id . ' – ' . $p['LastName'] . ' ' . $p['FirstName']) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </label>
+            <?php if ($editing): ?>
+                <!-- Στην επεξεργασία ο ασθενής δεν αλλάζει -->
+                <input type="hidden" name="record" value="<?= (int) $editing['RecordId'] ?>">
+                <label>Ασθενής
+                    <input type="text" readonly
+                           value="<?= e($editing['PatientId'] . ' – ' . $editing['LastName'] . ' ' . $editing['FirstName']) ?>">
+                </label>
+            <?php else: ?>
+                <label>Ασθενής (χωρίς φάκελο)
+                    <select name="patient" required>
+                        <option value="">Επιλέξτε ασθενή</option>
+                        <?php foreach ($withoutRecord as $id => $p): ?>
+                            <option value="<?= e($id) ?>"<?= ($old['patient'] ?? '') === $id ? ' selected' : '' ?>>
+                                <?= e($id . ' – ' . $p['LastName'] . ' ' . $p['FirstName']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+            <?php endif; ?>
 
             <label>ΑΜΚΑ
                 <input type="text" name="amka" required inputmode="numeric"
@@ -183,7 +264,12 @@ require __DIR__ . '/includes/header.php';
                 </select>
             </label>
 
-            <button type="submit" class="btn">Δημιουργία</button>
+            <div class="form-actions">
+                <button type="submit" class="btn"><?= $editing ? 'Αποθήκευση' : 'Δημιουργία' ?></button>
+                <?php if ($editing): ?>
+                    <a class="btn btn-secondary" href="medical_records.php">Ακύρωση</a>
+                <?php endif; ?>
+            </div>
         </form>
     <?php endif; ?>
 </section>
@@ -220,14 +306,17 @@ require __DIR__ . '/includes/header.php';
                             <td><?= e($r['PatientId'] . ' – ' . $r['LastName'] . ' ' . $r['FirstName']) ?></td>
                             <td><?= e($r['AMKA']) ?></td>
                             <td><?= e(date('d/m/Y', strtotime($r['CreationDate']))) ?></td>
-                            <td><?= e($r['BloodType']) ?></td>
+                            <td><span class="badge badge-danger"><?= e($r['BloodType']) ?></span></td>
                             <td>
+                                <div class="row-actions">
+                                <a class="btn btn-secondary" href="medical_records.php?edit=<?= (int) $r['RecordId'] ?>">Επεξεργασία</a>
                                 <form method="post" class="delete-form">
                                     <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
                                     <input type="hidden" name="action" value="delete">
                                     <input type="hidden" name="record" value="<?= (int) $r['RecordId'] ?>">
                                     <button type="submit" class="btn btn-danger">Διαγραφή</button>
                                 </form>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>

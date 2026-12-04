@@ -21,10 +21,11 @@ if ($isPost) {
     $description = $input['description'];
     $errors = [];
 
-    if (($action === 'insert' || $action === 'delete') && ($name === '' || mb_strlen($name) > 50)) {
+    if (in_array($action, ['insert', 'update', 'delete'], true) && ($name === '' || mb_strlen($name) > 50)) {
         $errors[] = 'Συμπληρώστε όνομα ειδικότητας έως 50 χαρακτήρες.';
     }
-    if ($action === 'insert') {
+    // Εισαγωγή και επεξεργασία έχουν τους ίδιους ελέγχους
+    if ($action === 'insert' || $action === 'update') {
         if ($category === '' || mb_strlen($category) > 30) {
             $errors[] = 'Συμπληρώστε κατηγορία έως 30 χαρακτήρες.';
         }
@@ -34,11 +35,28 @@ if ($isPost) {
         }
     }
 
+    // Μετά από σφάλμα στην επεξεργασία επιστρέφουμε στη φόρμα επεξεργασίας
+    $backUrl = $action === 'update' ? 'specialties.php?edit=' . urlencode($name) : 'specialties.php';
+
     try {
         if ($errors) {
             flash('error', implode(' ', $errors));
-            if ($action === 'insert') {
+            if ($action === 'insert' || $action === 'update') {
                 $_SESSION['specialties_input'] = $input;
+            }
+            if ($action === 'update') {
+                redirect($backUrl);
+            }
+        } elseif ($action === 'update') {
+            // Το όνομα (πρωτεύον κλειδί) δεν αλλάζει: σε αυτό δείχνουν οι γιατροί
+            $stmt = $pdo->prepare(
+                'UPDATE Specialty SET Category = ?, Description = ? WHERE SpecialtyName = ?'
+            );
+            $stmt->execute([$category, $description === '' ? null : $description, $name]);
+            if ($stmt->rowCount() === 1) {
+                flash('success', 'Η ειδικότητα αποθηκεύτηκε.');
+            } else {
+                flash('error', 'Η ειδικότητα δεν βρέθηκε.');
             }
         } elseif ($action === 'insert') {
             $stmt = $pdo->prepare(
@@ -58,13 +76,16 @@ if ($isPost) {
             flash('error', 'Μη έγκυρη ενέργεια.');
         }
     } catch (PDOException $ex) {
-        if ($action === 'insert') {
+        if ($action === 'insert' || $action === 'update') {
             $_SESSION['specialties_input'] = $input;
         }
         $message = $action === 'delete' && (int) ($ex->errorInfo[1] ?? 0) === 1451
             ? 'Η ειδικότητα δεν μπορεί να διαγραφεί επειδή χρησιμοποιείται από γιατρούς.'
             : db_error_message($ex);
         flash('error', $message);
+        if ($action === 'update') {
+            redirect($backUrl);
+        }
     }
 
     redirect('specialties.php');
@@ -72,6 +93,26 @@ if ($isPost) {
 
 $old = $_SESSION['specialties_input'] ?? [];
 unset($_SESSION['specialties_input']);
+
+// Επεξεργασία: ?edit=Kardiologia φορτώνει την ειδικότητα στη φόρμα
+$editing = null;
+$editName = $_GET['edit'] ?? '';
+if (is_string($editName) && $editName !== '') {
+    $stmt = $pdo->prepare('SELECT SpecialtyName, Category, Description FROM Specialty WHERE SpecialtyName = ?');
+    $stmt->execute([$editName]);
+    $editing = $stmt->fetch() ?: null;
+    if ($editing === null) {
+        flash('error', 'Η ειδικότητα δεν βρέθηκε.');
+        redirect('specialties.php');
+    }
+    if (!$old) {
+        $old = [
+            'name'        => $editing['SpecialtyName'],
+            'category'    => $editing['Category'],
+            'description' => $editing['Description'] ?? '',
+        ];
+    }
+}
 $rows = $pdo->query(
     'SELECT SpecialtyName, Category, Description FROM Specialty ORDER BY SpecialtyName'
 )->fetchAll();
@@ -82,12 +123,12 @@ require __DIR__ . '/includes/header.php';
 ?>
 
 <section class="card">
-    <h2>Νέα ειδικότητα</h2>
+    <h2><?= $editing ? 'Επεξεργασία ειδικότητας ' . e($editing['SpecialtyName']) : 'Νέα ειδικότητα' ?></h2>
     <form method="post" class="form-grid">
         <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-        <input type="hidden" name="action" value="insert">
+        <input type="hidden" name="action" value="<?= $editing ? 'update' : 'insert' ?>">
         <label>Όνομα ειδικότητας
-            <input type="text" name="name" maxlength="50" pattern=".*\S.*" required
+            <input type="text" name="name" maxlength="50" pattern=".*\S.*" required<?= $editing ? ' readonly' : '' ?>
                    value="<?= e($old['name'] ?? '') ?>">
         </label>
         <label>Κατηγορία
@@ -97,7 +138,12 @@ require __DIR__ . '/includes/header.php';
         <label>Περιγραφή (προαιρετική)
             <textarea name="description" rows="3"><?= e($old['description'] ?? '') ?></textarea>
         </label>
-        <button type="submit" class="btn">Προσθήκη</button>
+        <div class="form-actions">
+            <button type="submit" class="btn"><?= $editing ? 'Αποθήκευση' : 'Προσθήκη' ?></button>
+            <?php if ($editing): ?>
+                <a class="btn btn-secondary" href="specialties.php">Ακύρωση</a>
+            <?php endif; ?>
+        </div>
     </form>
 </section>
 
@@ -125,12 +171,15 @@ require __DIR__ . '/includes/header.php';
                             <td><?= e($row['Category']) ?></td>
                             <td><?= e($row['Description'] ?? '—') ?></td>
                             <td>
-                                <form method="post" class="delete-form">
-                                    <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-                                    <input type="hidden" name="action" value="delete">
-                                    <input type="hidden" name="name" value="<?= e($row['SpecialtyName']) ?>">
-                                    <button type="submit" class="btn btn-danger">Διαγραφή</button>
-                                </form>
+                                <div class="row-actions">
+                                    <a class="btn btn-secondary" href="specialties.php?edit=<?= e(urlencode($row['SpecialtyName'])) ?>">Επεξεργασία</a>
+                                    <form method="post" class="delete-form">
+                                        <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="name" value="<?= e($row['SpecialtyName']) ?>">
+                                        <button type="submit" class="btn btn-danger">Διαγραφή</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>

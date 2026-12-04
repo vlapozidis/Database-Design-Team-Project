@@ -21,6 +21,9 @@ try {
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             // Πραγματικά prepared statements από τη MariaDB (προστασία από SQL injection)
             PDO::ATTR_EMULATE_PREPARES   => false,
+            // Στο UPDATE το rowCount() μετράει τις γραμμές που βρέθηκαν (όχι μόνο όσες άλλαξαν),
+            // ώστε "αποθήκευση χωρίς αλλαγές" να μη μοιάζει με "η εγγραφή δεν βρέθηκε"
+            PDO::MYSQL_ATTR_FOUND_ROWS   => true,
         ]
     );
 } catch (PDOException $ex) {

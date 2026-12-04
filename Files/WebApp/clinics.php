@@ -9,14 +9,14 @@ require __DIR__ . '/includes/functions.php';
 
 
 // ---------------------------------------------------------------------
-// 1. Χειρισμός POST (εισαγωγή ή διαγραφή) και redirect
+// 1. Χειρισμός POST (εισαγωγή, επεξεργασία ή διαγραφή) και redirect
 // ---------------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
     $action = post_string('action');
 
-    // ---------- Εισαγωγή ----------
-    if ($action === 'insert') {
+    // ---------- Εισαγωγή ή επεξεργασία (ίδια φόρμα, ίδιοι έλεγχοι) ----------
+    if ($action === 'insert' || $action === 'update') {
         $input = [
             'name'       => post_string('name'),
             'area'       => post_string('area'),
@@ -52,9 +52,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'Ο υπεύθυνος είναι υποχρεωτικός (έως 50 χαρακτήρες).';
         }
 
+        $editUrl = 'clinics.php?edit=' . urlencode($input['name']);
+
         if ($errors) {
             flash('error', implode(' ', $errors));
             $_SESSION['clinics_input'] = $input;
+            if ($action === 'update') {
+                redirect($editUrl);
+            }
+        } elseif ($action === 'update') {
+            // Το όνομα (πρωτεύον κλειδί) δεν αλλάζει: σε αυτό δείχνουν ασθενείς, γιατροί, δωμάτια
+            try {
+                $stmt = $pdo->prepare(
+                    'UPDATE Clinic
+                     SET Area = ?, Phone = ?, Email = ?, YearBuilt = ?, SupervisorName = ?
+                     WHERE Name = ?'
+                );
+                $stmt->execute([
+                    $area, $input['phone'], $input['email'],
+                    $year, $input['supervisor'], $input['name'],
+                ]);
+                if ($stmt->rowCount() === 1) {
+                    flash('success', 'Τα στοιχεία της κλινικής ' . $input['name'] . ' αποθηκεύτηκαν.');
+                } else {
+                    flash('error', 'Η κλινική δεν βρέθηκε.');
+                }
+            } catch (PDOException $ex) {
+                $_SESSION['clinics_input'] = $input;
+                flash('error', db_error_message($ex));
+                redirect($editUrl);
+            }
         } else {
             try {
                 $stmt = $pdo->prepare(
@@ -116,8 +143,35 @@ $clinics = $pdo->query(
      ORDER BY c.Name'
 )->fetchAll();
 
+// Επεξεργασία: ?edit=Kardiologiki φορτώνει την κλινική στη φόρμα
+$editing = null;
+$editName = $_GET['edit'] ?? '';
+if (is_string($editName) && $editName !== '') {
+    foreach ($clinics as $c) {
+        if ($c['Name'] === $editName) {
+            $editing = $c;
+            break;
+        }
+    }
+    if ($editing === null) {
+        flash('error', 'Η κλινική δεν βρέθηκε.');
+        redirect('clinics.php');
+    }
+}
+
+// Τιμές της φόρμας: πρώτα ό,τι στάλθηκε πριν από σφάλμα, αλλιώς η κλινική που επεξεργαζόμαστε
 $old = $_SESSION['clinics_input'] ?? [];
 unset($_SESSION['clinics_input']);
+if (!$old && $editing !== null) {
+    $old = [
+        'name'       => $editing['Name'],
+        'area'       => $editing['Area'],
+        'phone'      => $editing['Phone'],
+        'email'      => $editing['Email'],
+        'year'       => (string) $editing['YearBuilt'],
+        'supervisor' => $editing['SupervisorName'],
+    ];
+}
 
 
 // ---------------------------------------------------------------------
@@ -129,15 +183,16 @@ require __DIR__ . '/includes/header.php';
 ?>
 
 <section class="card">
-    <h2>Νέα κλινική</h2>
+    <h2><?= $editing ? 'Επεξεργασία κλινικής ' . e($editing['Name']) : 'Νέα κλινική' ?></h2>
 
     <form method="post" class="form-grid">
         <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-        <input type="hidden" name="action" value="insert">
+        <input type="hidden" name="action" value="<?= $editing ? 'update' : 'insert' ?>">
 
         <label>Όνομα
+            <!-- Στην επεξεργασία το όνομα δεν αλλάζει (readonly) -->
             <input type="text" name="name" required maxlength="50" pattern=".*\S.*"
-                   value="<?= e($old['name'] ?? '') ?>">
+                   value="<?= e($old['name'] ?? '') ?>"<?= $editing ? ' readonly' : '' ?>>
         </label>
 
         <label>Εμβαδόν (τ.μ.)
@@ -166,7 +221,12 @@ require __DIR__ . '/includes/header.php';
                    value="<?= e($old['supervisor'] ?? '') ?>">
         </label>
 
-        <button type="submit" class="btn">Προσθήκη</button>
+        <div class="form-actions">
+            <button type="submit" class="btn"><?= $editing ? 'Αποθήκευση' : 'Προσθήκη' ?></button>
+            <?php if ($editing): ?>
+                <a class="btn btn-secondary" href="clinics.php">Ακύρωση</a>
+            <?php endif; ?>
+        </div>
     </form>
 </section>
 
@@ -212,6 +272,8 @@ require __DIR__ . '/includes/header.php';
                             <td><?= (int) $c['Doctors'] ?></td>
                             <td><?= (int) $c['Rooms'] ?></td>
                             <td>
+                                <div class="row-actions">
+                                <a class="btn btn-secondary" href="clinics.php?edit=<?= e(urlencode($c['Name'])) ?>">Επεξεργασία</a>
                                 <form method="post" class="delete-form"
                                       data-confirm="Διαγραφή της κλινικής <?= e($c['Name']) ?>; Θα αφαιρεθεί και το απόθεμα φαρμάκων της.">
                                     <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
@@ -219,6 +281,7 @@ require __DIR__ . '/includes/header.php';
                                     <input type="hidden" name="name" value="<?= e($c['Name']) ?>">
                                     <button type="submit" class="btn btn-danger">Διαγραφή</button>
                                 </form>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>

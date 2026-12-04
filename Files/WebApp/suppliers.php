@@ -7,9 +7,11 @@ require __DIR__ . '/includes/functions.php'; // e(), flash(), csrf_token(), post
 // =====================================================================
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();                            // aporriptei formes xwris swsto csrf token
-    $action = post_string('action');         // 'insert' h 'delete'
+    $action = post_string('action');         // 'insert', 'update' h 'delete'
 
-    if ($action === 'insert') {
+    // Eisagogi kai epeksergasia exoun tous idious elegxous
+    if ($action === 'insert' || $action === 'update') {
+        $id      = post_string('id');            // mono gia update
         $company = post_string('company');
         $type    = post_string('type');
         $phone   = post_string('phone');
@@ -32,23 +34,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'Συμπληρώστε έγκυρο email έως 100 χαρακτήρες.';
         }
 
+        if ($action === 'update' && !ctype_digit($id)) {
+            flash('error', 'Μη έγκυρος κωδικός προμηθευτή.');
+            redirect('suppliers.php');
+        }
+        // Meta apo lathos stin epeksergasia gyrname sti forma epeksergasias
+        $backUrl = $action === 'update' ? 'suppliers.php?edit=' . $id : 'suppliers.php';
+
         if ($errors) {
             // Kratame ta dedomena gia na min xasei o xrhsths ti egrapse
             $_SESSION['suppliers_input'] = ['company' => $company, 'type' => $type, 'phone' => $phone, 'email' => $email];
             flash('error', implode(' ', $errors));
-            redirect('suppliers.php');
+            redirect($backUrl);
         }
 
         try {
             // Prepared statement: ta ? gemizoun me ta dedomena xwristo apo tin SQL (prostasia apo SQL injection)
-            $stmt = $pdo->prepare(
-                'INSERT INTO Supplier (CompanyName, CompanyType, Phone, Email) VALUES (?, ?, ?, ?)'
-            );
-            $stmt->execute([$company, $type, $phone, $email]);   // to SupplierId ginetai AUTO_INCREMENT
-            flash('success', 'Ο προμηθευτής προστέθηκε.');
+            if ($action === 'insert') {
+                $stmt = $pdo->prepare(
+                    'INSERT INTO Supplier (CompanyName, CompanyType, Phone, Email) VALUES (?, ?, ?, ?)'
+                );
+                $stmt->execute([$company, $type, $phone, $email]);   // to SupplierId ginetai AUTO_INCREMENT
+                flash('success', 'Ο προμηθευτής προστέθηκε.');
+            } else {
+                // To SupplierId (kleidi) den allazei, mono ta ypoloipa
+                $stmt = $pdo->prepare(
+                    'UPDATE Supplier SET CompanyName = ?, CompanyType = ?, Phone = ?, Email = ? WHERE SupplierId = ?'
+                );
+                $stmt->execute([$company, $type, $phone, $email, $id]);
+                if ($stmt->rowCount() === 1) {
+                    flash('success', 'Ο προμηθευτής αποθηκεύτηκε.');
+                } else {
+                    flash('error', 'Ο προμηθευτής δεν βρέθηκε.');
+                }
+            }
         } catch (PDOException $ex) {
             $_SESSION['suppliers_input'] = ['company' => $company, 'type' => $type, 'phone' => $phone, 'email' => $email];
             flash('error', db_error_message($ex));
+            redirect($backUrl);
         }
 
     } elseif ($action === 'delete') {
@@ -85,6 +108,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $old = $_SESSION['suppliers_input'] ?? [];     // dedomena apo prohgoumeni apotyxia (an yparxoun)
 unset($_SESSION['suppliers_input']);
 
+// Epeksergasia: to ?edit=2 fortwnei ton promitheuti 2 sti forma
+$editing = null;
+$editId = $_GET['edit'] ?? '';
+if (is_string($editId) && $editId !== '') {
+    $stmt = $pdo->prepare('SELECT SupplierId, CompanyName, CompanyType, Phone, Email FROM Supplier WHERE SupplierId = ?');
+    $stmt->execute([(int) $editId]);
+    $editing = $stmt->fetch() ?: null;
+    if ($editing === null) {
+        flash('error', 'Ο προμηθευτής δεν βρέθηκε.');
+        redirect('suppliers.php');
+    }
+    if (!$old) {                                // xwris lathos prin: deixnoume ta stoixeia tou promitheuti
+        $old = [
+            'company' => $editing['CompanyName'], 'type' => $editing['CompanyType'],
+            'phone'   => $editing['Phone'],       'email' => $editing['Email'],
+        ];
+    }
+}
+
 $rows = $pdo->query(
     'SELECT SupplierId, CompanyName, CompanyType, Phone, Email FROM Supplier ORDER BY CompanyName, SupplierId'
 )->fetchAll();
@@ -98,10 +140,13 @@ require __DIR__ . '/includes/header.php';
 ?>
 
 <section class="card">
-    <h2>Νέος προμηθευτής</h2>
+    <h2><?= $editing ? 'Επεξεργασία προμηθευτή #' . e((string) $editing['SupplierId']) : 'Νέος προμηθευτής' ?></h2>
     <form method="post" class="form-grid">
         <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-        <input type="hidden" name="action" value="insert">
+        <input type="hidden" name="action" value="<?= $editing ? 'update' : 'insert' ?>">
+        <?php if ($editing): ?>
+            <input type="hidden" name="id" value="<?= e((string) $editing['SupplierId']) ?>">
+        <?php endif; ?>
         <label>Επωνυμία
             <input type="text" name="company" maxlength="50" pattern=".*\S.*" required
                    value="<?= e($old['company'] ?? '') ?>">
@@ -118,7 +163,12 @@ require __DIR__ . '/includes/header.php';
             <input type="email" name="email" maxlength="100" required
                    value="<?= e($old['email'] ?? '') ?>">
         </label>
-        <button type="submit" class="btn">Προσθήκη</button>
+        <div class="form-actions">
+            <button type="submit" class="btn"><?= $editing ? 'Αποθήκευση' : 'Προσθήκη' ?></button>
+            <?php if ($editing): ?>
+                <a class="btn btn-secondary" href="suppliers.php">Ακύρωση</a>
+            <?php endif; ?>
+        </div>
     </form>
 </section>
 
@@ -150,13 +200,16 @@ require __DIR__ . '/includes/header.php';
                             <td><?= e($row['Phone']) ?></td>
                             <td><?= e($row['Email']) ?></td>
                             <td>
-                                <form method="post" class="delete-form"
-                                      data-confirm="Διαγραφή του προμηθευτή <?= e($row['CompanyName']) ?>; Θα αφαιρεθούν και οι συνδέσεις του με φάρμακα.">
-                                    <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-                                    <input type="hidden" name="action" value="delete">
-                                    <input type="hidden" name="id" value="<?= e($row['SupplierId']) ?>">
-                                    <button type="submit" class="btn btn-danger">Διαγραφή</button>
-                                </form>
+                                <div class="row-actions">
+                                    <a class="btn btn-secondary" href="suppliers.php?edit=<?= e($row['SupplierId']) ?>">Επεξεργασία</a>
+                                    <form method="post" class="delete-form"
+                                          data-confirm="Διαγραφή του προμηθευτή <?= e($row['CompanyName']) ?>; Θα αφαιρεθούν και οι συνδέσεις του με φάρμακα.">
+                                        <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="id" value="<?= e($row['SupplierId']) ?>">
+                                        <button type="submit" class="btn btn-danger">Διαγραφή</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>

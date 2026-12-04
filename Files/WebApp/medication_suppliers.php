@@ -13,23 +13,51 @@ $suppliers   = $pdo->query('SELECT SupplierId, CompanyName FROM Supplier ORDER B
 // =====================================================================
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();                            // aporriptei formes xwris swsto csrf token
-    $action = post_string('action');         // 'insert' h 'delete'
+    $action = post_string('action');         // 'insert', 'update' h 'delete'
     $medId  = post_string('medication');     // to MedicationId
     $supId  = post_string('supplier');       // to SupplierId
 
-    if ($action === 'insert') {
+    // Eisagogi kai epeksergasia exoun tous idious elegxous
+    if ($action === 'insert' || $action === 'update') {
+        // Stin epeksergasia: to palio zevgari (poia grammi allazoume)
+        $origMed = post_string('orig_medication');
+        $origSup = post_string('orig_supplier');
+        if ($action === 'update' && (!ctype_digit($origMed) || !ctype_digit($origSup))) {
+            flash('error', 'Μη έγκυρη σύνδεση.');
+            redirect('medication_suppliers.php');
+        }
+        // Meta apo lathos stin epeksergasia gyrname sti forma epeksergasias
+        $backUrl = $action === 'update'
+            ? 'medication_suppliers.php?' . http_build_query(['edit_medication' => $origMed, 'edit_supplier' => $origSup])
+            : 'medication_suppliers.php';
+
         // To isset elegxei oti to id yparxei stis listes (o xrhsths den mporei na grapsei diko tou)
         if (!isset($medications[$medId]) || !isset($suppliers[$supId])) {
             $_SESSION['medication_suppliers_input'] = ['medication' => $medId, 'supplier' => $supId];
             flash('error', 'Επιλέξτε φάρμακο και προμηθευτή από τις λίστες.');
-            redirect('medication_suppliers.php');
+            redirect($backUrl);
         }
 
         try {
             // Prepared statement: ta ? gemizoun me ta dedomena xwristo apo tin SQL (prostasia apo SQL injection)
-            $stmt = $pdo->prepare('INSERT INTO MedicationSupplier (MedicationId, SupplierId) VALUES (?, ?)');
-            $stmt->execute([$medId, $supId]);
-            flash('success', 'Η σύνδεση προστέθηκε.');
+            if ($action === 'insert') {
+                $stmt = $pdo->prepare('INSERT INTO MedicationSupplier (MedicationId, SupplierId) VALUES (?, ?)');
+                $stmt->execute([$medId, $supId]);
+                flash('success', 'Η σύνδεση προστέθηκε.');
+            } else {
+                // Edw to kleidi EINAI oi dyo stiles kai kanenas pinakas den deixnei ston MedicationSupplier,
+                // ara mporoume na allaksoume to zevgari
+                $stmt = $pdo->prepare(
+                    'UPDATE MedicationSupplier SET MedicationId = ?, SupplierId = ?
+                     WHERE MedicationId = ? AND SupplierId = ?'
+                );
+                $stmt->execute([$medId, $supId, $origMed, $origSup]);
+                if ($stmt->rowCount() === 1) {
+                    flash('success', 'Η σύνδεση αποθηκεύτηκε.');
+                } else {
+                    flash('error', 'Η σύνδεση δεν βρέθηκε.');
+                }
+            }
         } catch (PDOException $ex) {
             $_SESSION['medication_suppliers_input'] = ['medication' => $medId, 'supplier' => $supId];
             if ((int) ($ex->errorInfo[1] ?? 0) === 1062) {   // 1062 = to idio zevgari yparxei hdh (diplo kleidi)
@@ -37,6 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 flash('error', db_error_message($ex));
             }
+            redirect($backUrl);
         }
 
     } elseif ($action === 'delete') {
@@ -71,6 +100,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $old = $_SESSION['medication_suppliers_input'] ?? [];   // proepilogi apo prohgoumeni apotyxia
 unset($_SESSION['medication_suppliers_input']);
 
+// Epeksergasia: to ?edit_medication=1&edit_supplier=2 fortwnei ti syndesi sti forma
+$editing = null;
+$editMed = $_GET['edit_medication'] ?? '';
+$editSup = $_GET['edit_supplier'] ?? '';
+if (is_string($editMed) && is_string($editSup) && $editMed !== '') {
+    $stmt = $pdo->prepare('SELECT MedicationId, SupplierId FROM MedicationSupplier WHERE MedicationId = ? AND SupplierId = ?');
+    $stmt->execute([(int) $editMed, (int) $editSup]);
+    $editing = $stmt->fetch() ?: null;
+    if ($editing === null) {
+        flash('error', 'Η σύνδεση δεν βρέθηκε.');
+        redirect('medication_suppliers.php');
+    }
+    if (!$old) {                                // xwris lathos prin: deixnoume to trexon zevgari
+        $old = ['medication' => (string) $editing['MedicationId'], 'supplier' => (string) $editing['SupplierId']];
+    }
+}
+
 // JOIN stous dyo pinakes gia na deixnoume onomata (kai oxi mono kwdikous)
 $rows = $pdo->query(
     'SELECT ms.MedicationId, ms.SupplierId, m.Name AS MedicationName, s.CompanyName
@@ -89,10 +135,14 @@ require __DIR__ . '/includes/header.php';
 ?>
 
 <section class="card">
-    <h2>Νέα σύνδεση φαρμάκου με προμηθευτή</h2>
+    <h2><?= $editing ? 'Επεξεργασία σύνδεσης' : 'Νέα σύνδεση φαρμάκου με προμηθευτή' ?></h2>
     <form method="post" class="form-grid">
         <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-        <input type="hidden" name="action" value="insert">
+        <input type="hidden" name="action" value="<?= $editing ? 'update' : 'insert' ?>">
+        <?php if ($editing): ?>
+            <input type="hidden" name="orig_medication" value="<?= e((string) $editing['MedicationId']) ?>">
+            <input type="hidden" name="orig_supplier" value="<?= e((string) $editing['SupplierId']) ?>">
+        <?php endif; ?>
         <label>Φάρμακο
             <select name="medication" required>
                 <option value="">Επιλέξτε φάρμακο</option>
@@ -109,7 +159,12 @@ require __DIR__ . '/includes/header.php';
                 <?php endforeach; ?>
             </select>
         </label>
-        <button type="submit" class="btn">Προσθήκη</button>
+        <div class="form-actions">
+            <button type="submit" class="btn"><?= $editing ? 'Αποθήκευση' : 'Προσθήκη' ?></button>
+            <?php if ($editing): ?>
+                <a class="btn btn-secondary" href="medication_suppliers.php">Ακύρωση</a>
+            <?php endif; ?>
+        </div>
     </form>
 </section>
 
@@ -135,14 +190,17 @@ require __DIR__ . '/includes/header.php';
                             <td><?= e($row['MedicationName']) ?></td>
                             <td><?= e($row['CompanyName']) ?></td>
                             <td>
-                                <form method="post" class="delete-form"
-                                      data-confirm="Διαγραφή της σύνδεσης <?= e($row['MedicationName']) ?> – <?= e($row['CompanyName']) ?>; Το φάρμακο και ο προμηθευτής παραμένουν.">
-                                    <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-                                    <input type="hidden" name="action" value="delete">
-                                    <input type="hidden" name="medication" value="<?= e((string) $row['MedicationId']) ?>">
-                                    <input type="hidden" name="supplier" value="<?= e((string) $row['SupplierId']) ?>">
-                                    <button type="submit" class="btn btn-danger">Διαγραφή</button>
-                                </form>
+                                <div class="row-actions">
+                                    <a class="btn btn-secondary" href="medication_suppliers.php?<?= e(http_build_query(['edit_medication' => $row['MedicationId'], 'edit_supplier' => $row['SupplierId']])) ?>">Επεξεργασία</a>
+                                    <form method="post" class="delete-form"
+                                          data-confirm="Διαγραφή της σύνδεσης <?= e($row['MedicationName']) ?> – <?= e($row['CompanyName']) ?>; Το φάρμακο και ο προμηθευτής παραμένουν.">
+                                        <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="medication" value="<?= e((string) $row['MedicationId']) ?>">
+                                        <input type="hidden" name="supplier" value="<?= e((string) $row['SupplierId']) ?>">
+                                        <button type="submit" class="btn btn-danger">Διαγραφή</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>

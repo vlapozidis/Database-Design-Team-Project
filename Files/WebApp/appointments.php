@@ -15,9 +15,11 @@ $doctors = $pdo->query(
 // =====================================================================
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();                            // aporriptei formes xwris swsto csrf token
-    $action = post_string('action');         // 'insert' h 'delete'
+    $action = post_string('action');         // 'insert', 'update' h 'delete'
 
-    if ($action === 'insert') {
+    // Eisagogi kai epeksergasia exoun tous idious elegxous
+    if ($action === 'insert' || $action === 'update') {
+        $id        = post_string('id');      // mono gia update
         $dateInput = post_string('date');    // to datetime-local stelnei morfi 2026-12-10T09:30
         $reason    = post_string('reason');
         $patientId = post_string('patient');
@@ -46,25 +48,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Kratame ta dedomena gia na min xasei o xrhsths ti egrapse
         $oldInput = ['date' => $dateInput, 'reason' => $reason, 'patient' => $patientId, 'doctor' => $doctorAM];
 
+        if ($action === 'update' && !ctype_digit($id)) {
+            flash('error', 'Μη έγκυρος κωδικός ραντεβού.');
+            redirect('appointments.php');
+        }
+        // Meta apo lathos stin epeksergasia gyrname sti forma epeksergasias
+        $backUrl = $action === 'update' ? 'appointments.php?edit=' . $id : 'appointments.php';
+
         if ($errors) {
             $_SESSION['appointments_input'] = $oldInput;
             flash('error', implode(' ', $errors));
-            redirect('appointments.php');
+            redirect($backUrl);
         }
+
+        $values = [
+            $dt->format('Y-m-d H:i:s'),              // morfi DATETIME tis MySQL
+            $reason === '' ? null : $reason,         // kenh aitia -> NULL
+            $patientId,
+            $doctorAM,
+        ];
 
         try {
             // Prepared statement: ta ? gemizoun me ta dedomena xwristo apo tin SQL (prostasia apo SQL injection)
-            // To AppointmentId ginetai AUTO_INCREMENT, ara den to stelnoume.
-            $stmt = $pdo->prepare(
-                'INSERT INTO Appointment (AppointmentDate, Reason, PatientId, DoctorAM) VALUES (?, ?, ?, ?)'
-            );
-            $stmt->execute([
-                $dt->format('Y-m-d H:i:s'),              // morfi DATETIME tis MySQL
-                $reason === '' ? null : $reason,         // kenh aitia -> NULL
-                $patientId,
-                $doctorAM,
-            ]);
-            flash('success', 'Το ραντεβού προστέθηκε.');
+            if ($action === 'insert') {
+                // To AppointmentId ginetai AUTO_INCREMENT, ara den to stelnoume.
+                $stmt = $pdo->prepare(
+                    'INSERT INTO Appointment (AppointmentDate, Reason, PatientId, DoctorAM) VALUES (?, ?, ?, ?)'
+                );
+                $stmt->execute($values);
+                flash('success', 'Το ραντεβού προστέθηκε.');
+            } else {
+                // To AppointmentId (kleidi) den allazei, mono ta ypoloipa
+                $stmt = $pdo->prepare(
+                    'UPDATE Appointment SET AppointmentDate = ?, Reason = ?, PatientId = ?, DoctorAM = ?
+                     WHERE AppointmentId = ?'
+                );
+                $values[] = $id;
+                $stmt->execute($values);
+                if ($stmt->rowCount() === 1) {
+                    flash('success', 'Το ραντεβού αποθηκεύτηκε.');
+                } else {
+                    flash('error', 'Το ραντεβού δεν βρέθηκε.');
+                }
+            }
         } catch (PDOException $ex) {
             $_SESSION['appointments_input'] = $oldInput;
             if ((int) ($ex->errorInfo[1] ?? 0) === 1062) {   // 1062 = UNIQUE(DoctorAM, AppointmentDate)
@@ -72,6 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 flash('error', db_error_message($ex));
             }
+            redirect($backUrl);
         }
 
     } elseif ($action === 'delete') {
@@ -108,6 +135,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $old = $_SESSION['appointments_input'] ?? [];   // dedomena apo prohgoumeni apotyxia (an yparxoun)
 unset($_SESSION['appointments_input']);
 
+// Epeksergasia: to ?edit=5 fortwnei to rantevou 5 sti forma
+$editing = null;
+$editId = $_GET['edit'] ?? '';
+if (is_string($editId) && $editId !== '') {
+    $stmt = $pdo->prepare('SELECT AppointmentId, AppointmentDate, Reason, PatientId, DoctorAM FROM Appointment WHERE AppointmentId = ?');
+    $stmt->execute([(int) $editId]);
+    $editing = $stmt->fetch() ?: null;
+    if ($editing === null) {
+        flash('error', 'Το ραντεβού δεν βρέθηκε.');
+        redirect('appointments.php');
+    }
+    if (!$old) {                                // xwris lathos prin: deixnoume ta stoixeia tou rantevou
+        $old = [
+            'date'    => date('Y-m-d\TH:i', strtotime($editing['AppointmentDate'])),   // morfi tou datetime-local
+            'reason'  => $editing['Reason'] ?? '',
+            'patient' => $editing['PatientId'],
+            'doctor'  => (string) $editing['DoctorAM'],
+        ];
+    }
+}
+
 // JOIN stous pinakes Patient kai Doctor gia na deixnoume onomata (kai oxi mono kwdikous)
 $rows = $pdo->query(
     'SELECT a.AppointmentId, a.AppointmentDate, a.Reason,
@@ -128,10 +176,13 @@ require __DIR__ . '/includes/header.php';
 ?>
 
 <section class="card">
-    <h2>Νέο ραντεβού</h2>
+    <h2><?= $editing ? 'Επεξεργασία ραντεβού #' . e((string) $editing['AppointmentId']) : 'Νέο ραντεβού' ?></h2>
     <form method="post" class="form-grid">
         <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-        <input type="hidden" name="action" value="insert">
+        <input type="hidden" name="action" value="<?= $editing ? 'update' : 'insert' ?>">
+        <?php if ($editing): ?>
+            <input type="hidden" name="id" value="<?= e((string) $editing['AppointmentId']) ?>">
+        <?php endif; ?>
         <label>Ημερομηνία και ώρα
             <input type="datetime-local" name="date" required
                    value="<?= e($old['date'] ?? '') ?>">
@@ -156,7 +207,12 @@ require __DIR__ . '/includes/header.php';
             <input type="text" name="reason" maxlength="100"
                    value="<?= e($old['reason'] ?? '') ?>">
         </label>
-        <button type="submit" class="btn">Προσθήκη</button>
+        <div class="form-actions">
+            <button type="submit" class="btn"><?= $editing ? 'Αποθήκευση' : 'Προσθήκη' ?></button>
+            <?php if ($editing): ?>
+                <a class="btn btn-secondary" href="appointments.php">Ακύρωση</a>
+            <?php endif; ?>
+        </div>
     </form>
 </section>
 
@@ -189,13 +245,16 @@ require __DIR__ . '/includes/header.php';
                             <td><?= e($row['SpecialtyName']) ?></td>
                             <td><?= e($row['Reason'] ?? '—') ?></td>
                             <td>
-                                <form method="post" class="delete-form"
-                                      data-confirm="Διαγραφή του ραντεβού <?= e($when) ?> (<?= e($row['PLast'] . ' ' . $row['PFirst']) ?>);">
-                                    <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-                                    <input type="hidden" name="action" value="delete">
-                                    <input type="hidden" name="id" value="<?= e((string) $row['AppointmentId']) ?>">
-                                    <button type="submit" class="btn btn-danger">Διαγραφή</button>
-                                </form>
+                                <div class="row-actions">
+                                    <a class="btn btn-secondary" href="appointments.php?edit=<?= e((string) $row['AppointmentId']) ?>">Επεξεργασία</a>
+                                    <form method="post" class="delete-form"
+                                          data-confirm="Διαγραφή του ραντεβού <?= e($when) ?> (<?= e($row['PLast'] . ' ' . $row['PFirst']) ?>);">
+                                        <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="id" value="<?= e((string) $row['AppointmentId']) ?>">
+                                        <button type="submit" class="btn btn-danger">Διαγραφή</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>

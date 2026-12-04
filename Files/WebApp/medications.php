@@ -7,9 +7,11 @@ require __DIR__ . '/includes/functions.php'; // e(), flash(), csrf_token(), post
 // =====================================================================
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();                            // aporriptei formes xwris swsto csrf token
-    $action = post_string('action');         // 'insert' h 'delete'
+    $action = post_string('action');         // 'insert', 'update' h 'delete'
 
-    if ($action === 'insert') {
+    // Eisagogi kai epeksergasia exoun tous idious elegxous
+    if ($action === 'insert' || $action === 'update') {
+        $id          = post_string('id');        // mono gia update
         $name        = post_string('name');
         $price       = post_string('price');
         $description = post_string('description');
@@ -26,22 +28,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (strlen($description) > 65535) {  // oplo TEXT
             $errors[] = 'Η περιγραφή είναι πολύ μεγάλη.';
         }
+        if ($action === 'update' && !ctype_digit($id)) {
+            flash('error', 'Μη έγκυρος κωδικός φαρμάκου.');
+            redirect('medications.php');
+        }
+        // Meta apo lathos stin epeksergasia gyrname sti forma epeksergasias
+        $backUrl = $action === 'update' ? 'medications.php?edit=' . $id : 'medications.php';
 
         if ($errors) {
             // Kratame ta dedomena gia na min xasei o xrhsths ti egrapse
             $_SESSION['medications_input'] = ['name' => $name, 'price' => $price, 'description' => $description];
             flash('error', implode(' ', $errors));
-            redirect('medications.php');
+            redirect($backUrl);
         }
 
         try {
             // Prepared statement: ta ? gemizoun me ta dedomena xwristo apo tin SQL (prostasia apo SQL injection)
-            $stmt = $pdo->prepare('INSERT INTO Medication (Name, Price, Description) VALUES (?, ?, ?)');
-            $stmt->execute([$name, $price, $description === '' ? null : $description]);   // kenh perigrafi -> NULL
-            flash('success', 'Το φάρμακο προστέθηκε.');
+            if ($action === 'insert') {
+                $stmt = $pdo->prepare('INSERT INTO Medication (Name, Price, Description) VALUES (?, ?, ?)');
+                $stmt->execute([$name, $price, $description === '' ? null : $description]);   // kenh perigrafi -> NULL
+                flash('success', 'Το φάρμακο προστέθηκε.');
+            } else {
+                // To MedicationId (kleidi) den allazei, mono ta ypoloipa
+                $stmt = $pdo->prepare('UPDATE Medication SET Name = ?, Price = ?, Description = ? WHERE MedicationId = ?');
+                $stmt->execute([$name, $price, $description === '' ? null : $description, $id]);
+                if ($stmt->rowCount() === 1) {
+                    flash('success', 'Το φάρμακο αποθηκεύτηκε.');
+                } else {
+                    flash('error', 'Το φάρμακο δεν βρέθηκε.');
+                }
+            }
         } catch (PDOException $ex) {
             $_SESSION['medications_input'] = ['name' => $name, 'price' => $price, 'description' => $description];
             flash('error', db_error_message($ex));   // px. 1644 = minima apo to trigger ElegxosTimis
+            redirect($backUrl);
         }
 
     } elseif ($action === 'delete') {
@@ -78,6 +98,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $old = $_SESSION['medications_input'] ?? [];   // dedomena apo prohgoumeni apotyxia (an yparxoun)
 unset($_SESSION['medications_input']);
 
+// Epeksergasia: to ?edit=3 fortwnei to farmako 3 sti forma
+$editing = null;
+$editId = $_GET['edit'] ?? '';
+if (is_string($editId) && $editId !== '') {
+    $stmt = $pdo->prepare('SELECT MedicationId, Name, Price, Description FROM Medication WHERE MedicationId = ?');
+    $stmt->execute([(int) $editId]);
+    $editing = $stmt->fetch() ?: null;
+    if ($editing === null) {
+        flash('error', 'Το φάρμακο δεν βρέθηκε.');
+        redirect('medications.php');
+    }
+    if (!$old) {                                // xwris lathos prin: deixnoume ta stoixeia tou farmakou
+        $old = ['name' => $editing['Name'], 'price' => $editing['Price'], 'description' => $editing['Description'] ?? ''];
+    }
+}
+
 $rows = $pdo->query(
     'SELECT MedicationId, Name, Price, Description FROM Medication ORDER BY Name, MedicationId'
 )->fetchAll();
@@ -91,10 +127,13 @@ require __DIR__ . '/includes/header.php';
 ?>
 
 <section class="card">
-    <h2>Νέο φάρμακο</h2>
+    <h2><?= $editing ? 'Επεξεργασία φαρμάκου #' . e((string) $editing['MedicationId']) : 'Νέο φάρμακο' ?></h2>
     <form method="post" class="form-grid">
         <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-        <input type="hidden" name="action" value="insert">
+        <input type="hidden" name="action" value="<?= $editing ? 'update' : 'insert' ?>">
+        <?php if ($editing): ?>
+            <input type="hidden" name="id" value="<?= e((string) $editing['MedicationId']) ?>">
+        <?php endif; ?>
         <label>Όνομα
             <input type="text" name="name" maxlength="50" pattern=".*\S.*" required
                    value="<?= e($old['name'] ?? '') ?>">
@@ -106,7 +145,12 @@ require __DIR__ . '/includes/header.php';
         <label>Περιγραφή (προαιρετική)
             <textarea name="description" rows="3"><?= e($old['description'] ?? '') ?></textarea>
         </label>
-        <button type="submit" class="btn">Προσθήκη</button>
+        <div class="form-actions">
+            <button type="submit" class="btn"><?= $editing ? 'Αποθήκευση' : 'Προσθήκη' ?></button>
+            <?php if ($editing): ?>
+                <a class="btn btn-secondary" href="medications.php">Ακύρωση</a>
+            <?php endif; ?>
+        </div>
     </form>
 </section>
 
@@ -136,13 +180,16 @@ require __DIR__ . '/includes/header.php';
                             <td><?= e(number_format((float) $row['Price'], 2, ',', '.')) ?> €</td>
                             <td><?= e($row['Description'] ?? '—') ?></td>
                             <td>
-                                <form method="post" class="delete-form"
-                                      data-confirm="Διαγραφή του φαρμάκου <?= e($row['Name']) ?>; Θα αφαιρεθούν και οι συνδέσεις με προμηθευτές και τα αποθέματα των κλινικών.">
-                                    <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-                                    <input type="hidden" name="action" value="delete">
-                                    <input type="hidden" name="id" value="<?= e($row['MedicationId']) ?>">
-                                    <button type="submit" class="btn btn-danger">Διαγραφή</button>
-                                </form>
+                                <div class="row-actions">
+                                    <a class="btn btn-secondary" href="medications.php?edit=<?= e($row['MedicationId']) ?>">Επεξεργασία</a>
+                                    <form method="post" class="delete-form"
+                                          data-confirm="Διαγραφή του φαρμάκου <?= e($row['Name']) ?>; Θα αφαιρεθούν και οι συνδέσεις με προμηθευτές και τα αποθέματα των κλινικών.">
+                                        <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="id" value="<?= e($row['MedicationId']) ?>">
+                                        <button type="submit" class="btn btn-danger">Διαγραφή</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>
