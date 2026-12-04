@@ -1,0 +1,28 @@
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors / IDEs
+.vscode/
+.idea/
+*.swp
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Logs and temp files
+*.log
+*.tmp
+*.bak
+
+# Local environment / secrets
+.env
+.env.*
+
+# Dependencies
+node_modules/
+vendor/
+
+# Local DB credentials (override for config/db.php)
+config/db.local.php

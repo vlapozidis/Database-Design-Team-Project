@@ -9,6 +9,12 @@ $DB_NAME = 'nosokomeio';
 $DB_USER = 'root';   // προεπιλογή του XAMPP
 $DB_PASS = '';       // προεπιλογή του XAMPP: χωρίς κωδικό
 
+// Τοπικές ρυθμίσεις (π.χ. δικός σας κωδικός): φτιάξτε config/db.local.php με νέες τιμές
+// για $DB_HOST, $DB_NAME, $DB_USER, $DB_PASS. Το αρχείο αυτό δεν ανεβαίνει στο git.
+if (is_file(__DIR__ . '/db.local.php')) {
+    require __DIR__ . '/db.local.php';
+}
+
 try {
     $pdo = new PDO(
         "mysql:host=$DB_HOST;dbname=$DB_NAME;charset=utf8mb4",
@@ -21,9 +27,6 @@ try {
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             // Πραγματικά prepared statements από τη MariaDB (προστασία από SQL injection)
             PDO::ATTR_EMULATE_PREPARES   => false,
-            // Στο UPDATE το rowCount() μετράει τις γραμμές που βρέθηκαν (όχι μόνο όσες άλλαξαν),
-            // ώστε "αποθήκευση χωρίς αλλαγές" να μη μοιάζει με "η εγγραφή δεν βρέθηκε"
-            PDO::MYSQL_ATTR_FOUND_ROWS   => true,
         ]
     );
 } catch (PDOException $ex) {
